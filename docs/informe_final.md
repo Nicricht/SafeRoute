@@ -76,7 +76,7 @@ Este diagrama representa la arquitectura objetivo; solo la ruta de captura, tran
 ## 3. Resultados
 
 ### 3.1. Preprocesamiento de datos
-Se creó `src/validate_dataset.py`, que coteja los tres CSV con los archivos JPG, decodifica las imágenes, registra clases, duplicados y cruces de sujetos y hashes exactos. Genera `reports/dataset_audit.json`. La primera ejecución en AWS reveló duplicación de filas en cada CSV. No hubo rutas inexistentes, imágenes ilegibles ni solapamientos de sujetos, rutas o hashes exactos entre particiones. El resultado global fue VALIDATION FAILED por duplicados de ruta. Se implementó `src/prepare_splits.py` para deduplicar filas idénticas, rechazar conflictos de sujeto/partición y revalidar las copias en `reports/clean_splits/` sin modificar las originales. La ejecución de esta corrección todavía está pendiente. No detecta todas las formas de duplicación aproximada.
+Se creó `src/validate_dataset.py`, que coteja los tres CSV con los archivos JPG, decodifica las imágenes, registra clases, duplicados y cruces de sujetos y hashes exactos. Genera `reports/dataset_audit.json`. La primera ejecución en AWS reveló duplicación de filas en cada CSV. No hubo rutas inexistentes, imágenes ilegibles ni solapamientos de sujetos, rutas o hashes exactos entre particiones. El resultado global fue VALIDATION FAILED por duplicados de ruta. Se implementó `src/prepare_splits.py` para deduplicar filas idénticas, rechazar conflictos de sujeto/partición y revalidar las copias en `reports/clean_splits/` sin modificar las originales. La corrección se ejecutó en AWS con CLEAN VALIDATION PASSED. Se eliminaron 17.462 filas idénticas (12.418 train, 2.621 val, 2.423 test). Las copias depuradas conservan las 17.462 imágenes legibles, 20 conductores disjuntos, diez clases por partición y cero duplicados, faltantes o cruces exactos. El directorio etiquetado train tiene 17.462 imágenes, todas incluidas en las particiones. No detecta todas las formas de duplicación aproximada.
 
 ### 3.2. Análisis exploratorio de datos (EDA)
 | Indicador | Estado al redactar |
@@ -90,12 +90,14 @@ Se creó `src/validate_dataset.py`, que coteja los tres CSV con los archivos JPG
 | Rutas inexistentes o imágenes ilegibles | 0 |
 | Filas duplicadas de ruta (train / val / test) | 12.418 / 2.621 / 2.423 |
 | Clases representadas por partición | 10 / 10 / 10 |
-| JPG fuera del conjunto de rutas únicas de los CSV | Diferencia preliminar de 4.961; verificar inventario etiquetado, sin incorporar automáticamente |
+| Inventario del directorio etiquetado train | 17.462; cobertura 100%, cero imágenes sin listar |
+| Diferencia respecto del inventario general de JPG | 4.961; no se confirma que tengan etiquetas de conductor |
+| Validación tras depuración | CLEAN VALIDATION PASSED |
 
 El ángulo de cámara, iluminación, cabina y diversidad de conductores pueden afectar la generalización. El dataset no representa automáticamente todas las condiciones reales de conducción. La evaluación con webcam y video de otra perspectiva será una comprobación complementaria, no sustituto del test independiente.
 
 ### 3.3. Modelado
-No se encontraron archivos .keras ni .h5 al buscar en ~/SafeRoute excluyendo .venv. Se mantiene separado cualquier resultado histórico del repositorio: no demuestra el rendimiento de un modelo nuevo ni la disponibilidad de sus pesos. Se entrenará un modelo propio y se guardará junto con su mapa de clases. No se presentan cifras de desempeño hasta completar la evaluación.
+No se encontraron archivos .keras ni .h5 al buscar en ~/SafeRoute excluyendo .venv. Se mantiene separado cualquier resultado histórico del repositorio: no demuestra el rendimiento de un modelo nuevo ni la disponibilidad de sus pesos. Se entrenará un modelo propio y se guardará junto con su mapa de clases. Se implementaron dataset.py, model.py, train.py y evaluate.py. Configuración inicial: 400 imágenes por clase (4.000), validación completa de 2.621 imágenes, MobileNetV2 ImageNet congelada con pooling promedio, normalización integrada [-1,1], cabeza Dense de 128 y softmax de 10 clases, Adam 0.001, hasta 30 épocas, early stopping sobre val_loss y semilla 42. Se extraerán características una vez por imagen. El modelo completo .keras y su metadato incluyen hash y configuración; se comprobará recarga. Test de 2.423 imágenes reservado para el modelo seleccionado. El código está versionado; ejecución y métricas pendientes. No se presentan cifras de desempeño hasta completar la evaluación.
 
 | Métrica del nuevo modelo | Resultado |
 |---|---|
@@ -149,3 +151,21 @@ Reservado para el instructor. Idea __/10; Aplicación __/30; Resultado __/30; Ge
 - [Tablero Trello](https://trello.com/b/YIgCoG9o/saferoute-capstone-sic-2026).
 
 **Próxima actualización:** incorporar la validación de las particiones depuradas, configuración del entrenamiento, métricas, capturas autorizadas y pruebas. No incluir la contraseña de Gradio, credenciales AWS ni imágenes privadas.
+
+### Registro de EDA: conteo por clase tras limpieza
+
+| Clase | Train | Val | Test |
+|---|---:|---:|---:|
+| c0 | 1394 | 313 | 246 |
+| c1 | 1273 | 238 | 243 |
+| c2 | 1290 | 240 | 253 |
+| c3 | 1271 | 288 | 250 |
+| c4 | 1302 | 272 | 243 |
+| c5 | 1273 | 283 | 248 |
+| c6 | 1287 | 272 | 252 |
+| c7 | 1049 | 243 | 240 |
+| c8 | 1086 | 223 | 209 |
+| c9 | 1193 | 249 | 239 |
+| Total | 12418 | 2621 | 2423 |
+
+Distribución moderadamente equilibrada; 14/3/3 conductores. La cobertura de perspectivas y la generalización externa siguen sin verificar.
