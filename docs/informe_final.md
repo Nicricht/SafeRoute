@@ -238,6 +238,8 @@ La hora límite para nuevas funcionalidades sigue siendo 15:45 del 3 de diciembr
 
 **¿Cómo evaluaremos el modelo definitivo?** Accuracy indica la proporción total de predicciones correctas. Precision indica cuántas de las predicciones de una clase son realmente de esa clase. Recall indica cuántos ejemplos reales de una clase logramos identificar. F1 combina precision y recall mediante su media armónica. El promedio macro da el mismo peso a las diez clases. Además utilizaremos una matriz de confusión, que permite observar qué clases se confunden entre sí, con filas de etiquetas reales y columnas de predicciones.
 
+Durante la primera ejecución de evaluate.py el servidor AWS anunció su apagado a las 16:16:20 UTC (13:16:20 en Chile) del 03/12/2026. La última línea de avance visible fue 480/2.423 imágenes. La evaluación quedó interrumpida, sin métricas definitivas confirmadas. Debemos comprobar que la instancia y el volumen persistente conservan el modelo seleccionado y reiniciar la evaluación sin modificar los pesos. No conocemos todavía la causa del apagado.
+
 Reservamos las 2.423 imágenes de prueba para evaluar el modelo seleccionado. No las usamos para escoger sus parámetros. Los resultados siguientes quedan pendientes hasta ejecutar evaluate.py.
 
 | Métrica del modelo definitivo (test) | Resultado |
