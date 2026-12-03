@@ -23,3 +23,6 @@ Presentación SIC 03/12/2026 a las 18:00 (Chile). Primero modelo propio funciona
 - Trello: https://trello.com/b/YIgCoG9o/saferoute-capstone-sic-2026
 - Ruta crítica: https://trello.com/c/pImPdnIk
 - PR: https://github.com/Nicricht/SafeRoute/pull/1
+
+## Estilo obligatorio del informe y presentación
+Redactar en español natural, con voz de estudiante en primera persona plural para el trabajo del equipo. Explicar cada concepto técnico al introducirlo: qué significa, cómo se aplicó realmente en SafeRoute y por qué se eligió; incluir ejemplos concretos del proyecto, no una sucesión de tecnicismos. Mantener el rigor y la terminología de Samsung, cifras verificadas, limitaciones y evidencias. No atribuir a una persona aportes o experiencias no confirmados. No inventar resultados. Esta pauta aplica a toda actualización futura del informe, Word y PowerPoint.
