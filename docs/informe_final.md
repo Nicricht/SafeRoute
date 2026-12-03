@@ -287,6 +287,19 @@ Usamos el modelo Face Landmarker de Google en su versión float16/1, descargado 
 
 **Incidencia de calibración.** Durante la prueba de cámara, la solicitud de calibración quedó en cola durante al menos 37,8 segundos. Identificamos que los controles compartían el grupo de concurrencia con la transmisión continua de Gradio. Modificamos la aplicación para ejecutar calibración y reinicio fuera de la cola, mediante estado numérico aislado por sesión y un bloqueo breve para las actualizaciones. Las predicciones CNN se trasladaron a un panel técnico plegable. La corrección está versionada, pero falta comprobar su ejecución en AWS. No guardamos imágenes personales en el estado de sesión ni en el repositorio.
 
+**Pruebas con la cámara híbrida corregida.** Comprobamos que el botón de calibración registró la referencia y que la estimación angular respondía al movimiento del rostro. En cuatro capturas observamos:
+
+| Situación | Ángulo relativo | Procesamiento servidor | Resultado |
+|---|---:|---:|---|
+| Frontal | 8,5° | 376 ms | Sin señal persistente |
+| Giro inicial | 28,1° | 319 ms | Observando señal, una muestra |
+| Giro persistente | 36,4° | 400 ms | Aviso tras 2,5 s y seis muestras |
+| Ojos cerrados | 7,9° | 359 ms | Sin aviso; coeficientes 0,64 / 0,42 |
+
+El promedio de estas cuatro mediciones fue 363,5 ms de procesamiento del servidor; no representa una medición de la latencia completa ni del rendimiento sostenido. Confirmamos el funcionamiento de la calibración y un ejemplo de aviso por giro. En la captura de ojos cerrados, los coeficientes no alcanzaron el umbral bilateral anterior de 0,75; desconocemos la duración del cierre. Guardamos los valores en [pruebas_camara_hibrida.json](evidencias/pruebas_camara_hibrida.json), sin almacenar las fotografías en el repositorio.
+
+Para estudiar la apertura de ojos sin depender solo de los coeficientes de expresión, implementamos una variante geométrica del Eye Aspect Ratio (EAR), descrito por Soukupová y Čech (2016), [Real-Time Eye Blink Detection using Facial Landmarks](https://cmp.felk.cvut.cz/ftp/articles/cech/Soukupova-CVWW-2016.pdf). La razón compara distancias verticales entre párpados con la distancia horizontal del ojo, usando coordenadas en píxeles. Calibramos una referencia por ojo en una postura frontal con los ojos abiertos. La nueva regla experimental observa una apertura igual o inferior al 60 % de esa referencia en ambos ojos, con cambio angular inferior a 20°, y mantiene el requisito temporal de 1,5 segundos y tres muestras. Los umbrales son hipótesis de demostración, no resultados validados ni diagnóstico clínico; no se ajustó la CNN ni se reutilizó test para entrenar. El cambio está implementado, pendiente de autoprueba y nueva prueba real en AWS. Conservamos en Git el commit 76bd1063 de la versión anterior que produjo las capturas.
+
 ### 3.5. Pruebas y mejoras
 | Prueba | Resultado comprobado |
 |---|---|
@@ -294,7 +307,7 @@ Usamos el modelo Face Landmarker de Google en su versión float16/1, descargado 
 | Webcam y parada | Confirmadas |
 | OBS y respuesta continua AWS | Confirmadas |
 | Inferencia del clasificador propio | Recarga, evaluación completa en 2.423 imágenes y predicción en directo comprobadas; exactitud externa no medida |
-| Detección facial, orientación y ojos | Pendiente |
+| Detección facial, orientación y ojos | Rostro, calibración y aviso de giro comprobados; cierre ocular no confirmado, EAR pendiente de prueba |
 | Orientación real de fotogramas y región del conductor | Pendiente |
 | Evaluación de perspectivas frontal/lateral | Pendiente |
 | Alertas persistentes, respaldo MP4, estabilidad | Pendiente |
