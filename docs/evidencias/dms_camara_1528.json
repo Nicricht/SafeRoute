@@ -1,0 +1,90 @@
+{
+  "source": "Capturas compartidas por el usuario, 2026-12-03 15:25–15:28 Chile; autoprueba DMS confirmada en salida anterior",
+  "observations": [
+    {
+      "scenario": "frontal",
+      "frame": 46,
+      "calibration_samples": 6,
+      "head_angle_deg": 7.7,
+      "relative_eye_opening": [
+        1.29,
+        1.25
+      ],
+      "iris_displacement": [
+        [
+          0.032,
+          -0.013
+        ],
+        [
+          0.038,
+          -0.008
+        ]
+      ],
+      "server_ms": 271,
+      "status": "Sin señal facial persistente"
+    },
+    {
+      "scenario": "contraluz, ojos aparentemente cerrados",
+      "frame": 77,
+      "head_angle_deg": 1.7,
+      "relative_eye_opening": [
+        0.66,
+        0.58
+      ],
+      "server_ms": 266,
+      "status": "INDETERMINADO: Mirada no estimable"
+    },
+    {
+      "scenario": "cierre ocular bilateral",
+      "frame": 102,
+      "head_angle_deg": 6.7,
+      "relative_eye_opening": [
+        0.21,
+        0.15
+      ],
+      "ear": [
+        0.064,
+        0.05
+      ],
+      "ear_reference": [
+        0.302,
+        0.324
+      ],
+      "persistence_display_seconds": 1.5,
+      "samples": 4,
+      "server_ms": 266,
+      "status": "Observando señal: cierre ocular bilateral estimado"
+    },
+    {
+      "scenario": "giro persistente",
+      "frame": 127,
+      "calibration_samples": 8,
+      "head_angle_deg": 33.4,
+      "persistence_display_seconds": 4,
+      "samples": 9,
+      "server_ms": 324,
+      "status": "AVISO EXPERIMENTAL: Cambio de orientación de cabeza"
+    },
+    {
+      "scenario": "giro",
+      "frame": 173,
+      "calibration_samples": 8,
+      "head_angle_deg": 56.4,
+      "relative_eye_opening": [
+        3.03,
+        1.43
+      ],
+      "ear": [
+        0.915,
+        0.463
+      ],
+      "persistence_display_seconds": 1.5,
+      "samples": 4,
+      "server_ms": 362,
+      "status": "Observando señal: cambio de orientación de cabeza",
+      "cnn_tentative": "c5, 99% redondeado; no activa alertas"
+    }
+  ],
+  "mean_server_ms": 297.8,
+  "limitations": "Cinco observaciones legibles; primera captura recortada sin estado verificable. No sincronización demostrada entre vista previa y fotograma procesado. No se confirmó aviso ocular prolongado ni aviso de desplazamiento del iris con cabeza fija. El tiempo mostrado está redondeado. La apertura ocular a grandes giros no es interpretable como apertura real. No son latencia p95, prueba de estabilidad ni evidencia de eficacia vial. Sin imágenes, credenciales o URLs temporales publicadas."
+}

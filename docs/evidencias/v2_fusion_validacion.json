@@ -1,0 +1,40 @@
+{
+  "source": "Salida terminal AWS compartida por usuario",
+  "status": "valid_development_comparison",
+  "model_sha256": "5ac3fd36d055e31621dbdc251bbca584b7612f968e447c7fee1af9c1572bf837",
+  "partition": "State Farm validation, reused for development",
+  "samples": 800,
+  "counts_per_class": [
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80,
+    80
+  ],
+  "fusion_weight": 0.5,
+  "baseline": {
+    "accuracy": 0.64375,
+    "f1_macro": 0.6293069549307775,
+    "c0_recall": 0.8125,
+    "c0_predicted_non_c0": 15,
+    "correct": 515
+  },
+  "fusion": {
+    "accuracy": 0.62125,
+    "f1_macro": 0.6092530474276521,
+    "c0_recall": 0.7875,
+    "c0_predicted_non_c0": 17,
+    "correct": 497
+  },
+  "changed_predictions": 86,
+  "batch_average_ms_per_image": 114.95005536375174,
+  "seconds": 98.39,
+  "test_used": false,
+  "decision": "Reject fixed weight 0.5 fusion for deployment; retain V1 unchanged. Auxiliary multidomain and voting results remain exploratory research.",
+  "limitations": "Validation reused for development, not independent test; sampled balance differs from full validation/test. Batch average excludes camera/network; not end-to-end p95. No model deployed."
+}

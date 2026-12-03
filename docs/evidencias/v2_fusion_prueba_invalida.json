@@ -1,0 +1,24 @@
+{
+  "source": "Terminal AWS compartida por usuario",
+  "status": "invalid_for_ten_class_comparison",
+  "cause": "balanced() imported from v2_pilot iterates over its four auxiliary labels (0-3), not the ten State Farm classes. Only c0-c3 selected.",
+  "expected_n": 800,
+  "actual_n": 320,
+  "baseline": {
+    "accuracy": 0.8,
+    "f1_macro": 0.33705305146642994,
+    "c0_recall": 0.7375,
+    "c0_predicted_non_c0": 21
+  },
+  "fusion": {
+    "accuracy": 0.78125,
+    "f1_macro": 0.33280777356686236,
+    "c0_recall": 0.7,
+    "c0_predicted_non_c0": 24
+  },
+  "changed_predictions": 18,
+  "batch_average_ms_per_image": 129.66741095938517,
+  "seconds": 46.35,
+  "test_used": false,
+  "decision": "Reject as ten-class validation; correct selection using dataset.sample_train and require 80 examples for each class before reporting. Keep fusion weight unchanged."
+}
