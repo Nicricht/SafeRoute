@@ -11,8 +11,8 @@ import numpy as np
 from sklearn.metrics import accuracy_score, classification_report, confusion_matrix
 from threadpoolctl import threadpool_limits
 
-from dataset import CLASSES, read_split, batches
-from v2_pilot import ROOT, OUT, SEED, tf, sha256, balanced, fit
+from dataset import CLASSES, read_split, batches, sample_train
+from v2_pilot import ROOT, OUT, SEED, tf, sha256, fit
 from v2_ensemble import EXPECTED_V1, CACHE, features
 
 # c0,c5,c7,c8,c9 -> other_observed; this is NOT a safe-driving category.
@@ -63,11 +63,27 @@ def main():
                   input_shape=(224,224,3),pooling="avg")
     extractor.trainable=False
     df=read_split("val")
-    rows=balanced([(r.subject,CLASSES.index(r.classname),r.classname,r.img)
-                   for r in df.itertuples(index=False)],PER_CLASS)
-    import pandas as pd
-    selected=pd.DataFrame(rows,columns=["subject","label","classname","img"])
+    selected=sample_train(df,PER_CLASS,SEED)
+    expected={i:PER_CLASS for i in range(len(CLASSES))}
+    counts=Counter(CLASSES.index(v) for v in selected.classname)
+    if dict(counts)!=expected or selected.duplicated(["classname","img"]).any():
+        raise ValueError(f"Expected all ten classes with {PER_CLASS} unique samples each; got {counts}")
+    # Preserve the invalid first run and its selection for audit, if present.
+    for name in ("fusion_val_selection.csv","fusion_comparison.json"):
+        previous=OUT/name
+        archived=OUT/("invalid_four_class_"+name)
+        if previous.exists() and not archived.exists():
+            if name.endswith(".json"):
+                prior=json.loads(previous.read_text())
+                if prior.get("baseline",{}).get("n")!=len(CLASSES)*PER_CLASS:
+                    previous.rename(archived)
+            else:
+                import pandas as pd
+                prior=pd.read_csv(previous)
+                if len(prior)!=len(CLASSES)*PER_CLASS:
+                    previous.rename(archived)
     selected.to_csv(OUT/"fusion_val_selection.csv",index=False)
+    print("TEN CLASS COVERAGE:",json.dumps(dict(sorted(counts.items()))),flush=True)
     y_all,p_all,q_all=[],[],[]
     server_ms=[]
     for images,y in batches(selected,16):
@@ -87,6 +103,8 @@ def main():
         if len(y_all)%160==0:
             print("FUSION VAL",len(y_all),"/",len(selected),flush=True)
     y=np.array(y_all)
+    if dict(Counter(map(int,y)))!=expected:
+        raise ValueError("Incomplete validation coverage; metrics rejected")
     p=np.concatenate(p_all);q=np.concatenate(q_all)
     combined=fuse(p,q)
     r={"model_sha256":EXPECTED_V1,"feature_cache_sha256":sha256(CACHE),
