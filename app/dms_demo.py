@@ -168,7 +168,7 @@ def calibrate(state, now=None):
     samples = [(t,o) for t,o in state.get("calibration_samples",[])
                if 0 <= now-t <= 4 and angle_between(last["rotation"],o["rotation"]) <= 12]
     if len(samples) < 4 or samples[-1][0]-samples[0][0] < 1.5:
-        return state, "Mantén la mirada frontal y los ojos abiertos durante 4 segundos; vuelve a intentar."
+        return state, f"Faltan muestras estables ({len(samples)}/4 como mínimo). Mantén la postura normal y vuelve a intentar."
     eyes = np.array([[o["ear_left"],o["ear_right"]] for _,o in samples])
     median = np.median(eyes,axis=0)
     # Reject excessively variable references rather than lowering the detection threshold.
@@ -254,7 +254,7 @@ def self_test(mp, detector, model):
     state, message = calibrate(state,now=2)
     assert message.startswith("Referencia facial y ocular registrada")
     assert np.allclose(state["eye_reference"],[0.30,0.30])
-    assert "4 segundos" in calibrate(assess(neutral,new_state(),2)[2],now=2)[1]
+    assert "Faltan muestras estables" in calibrate(assess(neutral,new_state(),2)[2],now=2)[1]
     state = new_state()
     state["reference"] = identity
     state["eye_reference"] = [0.30,0.30]
@@ -392,7 +392,7 @@ def status_panel(status):
     elif status.startswith("Sin señal"):
         kind, title, message, glyph = "ok", "Sin señales persistentes", "No se confirma que estés atento.", "check"
     elif "Calibra" in status:
-        kind, title, message, glyph = "idle", "Calibra tu postura", "Mira al frente y pulsa Calibrar.", "camera"
+        kind, title, message, glyph = "idle", "Calibra tu postura", "Mira al frente y pulsa Configurar cámara.", "camera"
     elif "Rostro no visible" in status:
         kind, title, message, glyph = "idle", "Rostro no detectado", "Ajusta la cámara o la iluminación.", "camera"
     elif "Varios rostros" in status:
@@ -466,6 +466,8 @@ def main():
     # Controls bypass the long-lived streaming queue, with short atomic updates.
     sessions = {}
     state_lock = threading.Lock()
+    # Two camera streams may be admitted, but shared inference is serialized per frame.
+    inference_lock = threading.Lock()
 
     def session_key(request):
         if not request or not request.session_hash:
@@ -503,7 +505,8 @@ def main():
             return status_panel("INDETERMINADO · Sin imagen"),"Esperando cámara","Sin imagen",{}
         started = time.monotonic()
         try:
-            obs = observe(mp,detector,image)
+            with inference_lock:
+                obs = observe(mp,detector,image)
             with state_lock:
                 status, detail, state = assess(obs,get_state(key),time.monotonic())
                 sessions[key] = (time.monotonic(),state)
@@ -517,7 +520,8 @@ def main():
         # Keep it optional so it cannot slow the default monitoring path.
         if cnn_enabled:
             try:
-                cnn, scores, _ = classify(model,image)
+                with inference_lock:
+                    cnn, scores, _ = classify(model,image)
             except Exception as error:
                 print("CNN ERROR:",type(error).__name__,flush=True)
                 cnn, scores = "CNN no disponible", {}
@@ -550,10 +554,10 @@ def main():
                 with gr.Column(scale=3, min_width=290):
                     camera = gr.Image(sources=["webcam"], streaming=True, type="numpy",
                                       label="Cámara del conductor", elem_id="sr-camera")
-                    gr.Markdown("Activa la cámara, mira al frente durante 4 segundos y pulsa **Calibrar**.",
+                    gr.Markdown("Activa la cámara. Mira hacia donde estaría la carretera durante 4 segundos, con los ojos abiertos, y pulsa **Configurar cámara**. Repite al cambiar de cámara o persona.",
                                 elem_id="sr-help")
                     with gr.Row():
-                        calibrate_btn = gr.Button("Calibrar", variant="primary")
+                        calibrate_btn = gr.Button("Configurar cámara", variant="primary")
                         reset_btn = gr.Button("Reiniciar")
                     calibration = gr.Textbox(value="Pendiente de calibración", label="Preparación",
                                              interactive=False, elem_id="sr-calibration")
@@ -569,7 +573,7 @@ def main():
             gr.HTML('<footer id="sr-footer">Demostración experimental · No usar durante la conducción real. '
                     'Utiliza únicamente imágenes con consentimiento.</footer>')
         camera.stream(process, [camera, cnn_enabled], [status, detail, cnn, scores],
-                      time_limit=120, stream_every=STREAM_INTERVAL_S, concurrency_limit=1, show_progress="hidden")
+                      time_limit=120, stream_every=STREAM_INTERVAL_S, concurrency_limit=2, show_progress="hidden")
         calibrate_btn.click(calibrate_now, None, calibration, queue=False, show_progress="hidden")
         reset_btn.click(reset_now, None, [calibration, status], queue=False, show_progress="hidden")
         timer = gr.Timer(1.0)
