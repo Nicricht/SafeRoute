@@ -19,12 +19,13 @@ SPLITS = ("train", "val", "test")
 CLASSES = {f"c{i}" for i in range(10)}
 
 
-def audit(data_dir):
+def audit(data_dir, manifest_dir=None):
+    manifest_dir = manifest_dir or data_dir / "processed"
     image_root = data_dir / "raw" / "imgs" / "train"
     report = {"splits": {}, "overlaps": {}, "errors": []}
     subjects, paths, hashes = {}, {}, {}
     for split in SPLITS:
-        manifest = data_dir / "processed" / f"{split}_split.csv"
+        manifest = manifest_dir / f"{split}_split.csv"
         stats = {"rows": 0, "valid_images": 0, "class_counts": {},
                  "subjects": 0, "missing": 0, "invalid": 0,
                  "duplicate_paths": 0, "duplicate_content": 0,
@@ -105,9 +106,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data-dir", type=Path, default=ROOT / "data")
     parser.add_argument("--report", type=Path, default=ROOT / "reports" / "dataset_audit.json")
+    parser.add_argument("--manifest-dir", type=Path, default=None)
     args = parser.parse_args()
     try:
-        report = audit(args.data_dir)
+        report = audit(args.data_dir, args.manifest_dir)
         args.report.parent.mkdir(parents=True, exist_ok=True)
         args.report.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     except (OSError, ValueError, csv.Error) as error:
