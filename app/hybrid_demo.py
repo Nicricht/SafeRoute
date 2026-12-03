@@ -5,7 +5,7 @@ Then: python app/hybrid_demo.py --share
 Fallback: python app/app.py --share
 """
 import argparse
-import secrets
+from demo_auth import demo_auth
 import time
 import threading
 import urllib.request
@@ -279,9 +279,7 @@ def main():
         calibrate_btn.click(calibrate_now,None,calibration,queue=False,show_progress="hidden")
         reset_btn.click(reset_now,None,calibration,queue=False,show_progress="hidden")
     if args.share:
-        password = secrets.token_urlsafe(16)
-        print("Usuario: demo | Clave temporal:",password,flush=True)
-        demo.launch(share=True,auth=("demo",password))
+        demo.launch(share=True, auth=demo_auth())
     else:
         demo.launch(share=False)
 
