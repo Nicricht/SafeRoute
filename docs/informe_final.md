@@ -97,7 +97,7 @@ Se creó `src/validate_dataset.py`, que coteja los tres CSV con los archivos JPG
 El ángulo de cámara, iluminación, cabina y diversidad de conductores pueden afectar la generalización. El dataset no representa automáticamente todas las condiciones reales de conducción. La evaluación con webcam y video de otra perspectiva será una comprobación complementaria, no sustituto del test independiente.
 
 ### 3.3. Modelado
-No se encontraron archivos .keras ni .h5 al buscar en ~/SafeRoute excluyendo .venv. Se mantiene separado cualquier resultado histórico del repositorio: no demuestra el rendimiento de un modelo nuevo ni la disponibilidad de sus pesos. Se entrenará un modelo propio y se guardará junto con su mapa de clases. Se implementaron dataset.py, model.py, train.py y evaluate.py. Configuración inicial: 400 imágenes por clase (4.000), validación completa de 2.621 imágenes, MobileNetV2 ImageNet congelada con pooling promedio, normalización integrada [-1,1], cabeza Dense de 128 y softmax de 10 clases, Adam 0.001, hasta 30 épocas, early stopping sobre val_loss y semilla 42. Se extraerán características una vez por imagen. El modelo completo .keras y su metadato incluyen hash y configuración; se comprobará recarga. Test de 2.423 imágenes reservado para el modelo seleccionado. El código está versionado; ejecución y métricas pendientes. No se presentan cifras de desempeño hasta completar la evaluación.
+No se encontraron archivos .keras ni .h5 al buscar en ~/SafeRoute excluyendo .venv. Se mantiene separado cualquier resultado histórico del repositorio: no demuestra el rendimiento de un modelo nuevo ni la disponibilidad de sus pesos. Se entrenará un modelo propio y se guardará junto con su mapa de clases. Se implementaron dataset.py, model.py, train.py y evaluate.py. Configuración inicial: 400 imágenes por clase (4.000), validación completa de 2.621 imágenes, MobileNetV2 ImageNet congelada con pooling promedio, normalización integrada [-1,1], cabeza Dense de 128 y softmax de 10 clases, Adam 0.001, hasta 30 épocas, early stopping sobre val_loss y semilla 42. Se extraerán características una vez por imagen. El modelo completo .keras y su metadato incluyen hash y configuración; se comprobará recarga. Test de 2.423 imágenes reservado para el modelo seleccionado. El entrenamiento base se ejecutó correctamente en AWS (TensorFlow 2.22.0, commit 85cbdd73160e56b9712cd73efbdad753fe09e864). Duró 380,52 s; early stopping finalizó tras 7 épocas y restauró la época 2 (val_loss 1,33198, val_accuracy 52,88%). La última época alcanzó 96,07% de accuracy de entrenamiento frente a 45,06% de validación, lo que evidencia sobreajuste. Se guardó y recargó el modelo completo con salida válida de diez clases, SHA256 fb4072f445b85d19b9d75a0c361c7b01285560dca9dd7d84b812e7e1fa1264b5. Test aún no evaluado. Se implementó improve_model.py para conservar la línea base y comparar una variante con 12.418 imágenes originales de train, una vista aumentada por imagen (sin espejo), pooling espacial 2×2, regularización L2 y dropout. La selección se hará por F1 macro de validación, con accuracy como desempate; la ejecución de la mejora está pendiente. No se garantiza superar la meta del 85%. No se presentan cifras de desempeño hasta completar la evaluación.
 
 | Métrica del nuevo modelo | Resultado |
 |---|---|
@@ -106,8 +106,8 @@ No se encontraron archivos .keras ni .h5 al buscar en ~/SafeRoute excluyendo .ve
 | Recall macro | Pendiente |
 | F1 macro | Pendiente |
 | Matriz de confusión y métricas por clase | Pendiente |
-| Tiempo de entrenamiento e inferencia | Pendiente |
-| Identificador del artefacto evaluado | Pendiente |
+| Tiempo de entrenamiento e inferencia | Línea base: entrenamiento total 380,52 s; inferencia final pendiente |
+| Identificador del artefacto evaluado | Línea base guardada y recargada; test pendiente |
 
 ### 3.4. Interfaz de usuario
 Se verificó la captura continua de una webcam física y, posteriormente, OBS Virtual Camera. Tras registrar los componentes de la cámara virtual y reiniciar Windows, Chrome reconoció OBS. Gradio mostró el video y AWS respondió con un valor temporal actualizado; el usuario confirmó que Stop detuvo el envío. Esto demuestra conectividad y transporte de fotogramas, no clasificación de distracciones. La interfaz final deberá mostrar la predicción, su confianza, incertidumbre y alertas, sin inventar mediciones.
@@ -118,7 +118,7 @@ Se verificó la captura continua de una webcam física y, posteriormente, OBS Vi
 | Importación de bibliotecas principales | Confirmada en AWS |
 | Webcam y parada | Confirmadas |
 | OBS y respuesta continua AWS | Confirmadas |
-| Inferencia del clasificador propio | Pendiente |
+| Inferencia del clasificador propio | Recarga y predicción de una imagen de validación verificadas; streaming pendiente |
 | Detección facial, orientación y ojos | Pendiente |
 | Orientación real de fotogramas y región del conductor | Pendiente |
 | Evaluación de perspectivas frontal/lateral | Pendiente |
@@ -169,3 +169,17 @@ Reservado para el instructor. Idea __/10; Aplicación __/30; Resultado __/30; Ge
 | Total | 12418 | 2621 | 2423 |
 
 Distribución moderadamente equilibrada; 14/3/3 conductores. La cobertura de perspectivas y la generalización externa siguen sin verificar.
+
+### Experimento 1: línea base (validación, no test)
+
+| Época | Accuracy train | Accuracy val | Loss val |
+|---:|---:|---:|---:|
+| 1 | 44.33% | 45.1% | 1.5773 |
+| 2 | 80.7% | 52.88% | 1.332 |
+| 3 | 89.17% | 49.98% | 1.4348 |
+| 4 | 92.12% | 49.6% | 1.4646 |
+| 5 | 94.63% | 43.72% | 1.7312 |
+| 6 | 95.6% | 46.24% | 1.6762 |
+| 7 | 96.07% | 45.06% | 1.7301 |
+
+La época 2 fue restaurada según val_loss. La variante espacial se evaluará solamente con validación antes de elegir el modelo definitivo.
