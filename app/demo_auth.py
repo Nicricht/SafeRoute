@@ -29,7 +29,12 @@ def demo_auth():
         os.fchmod(handle.fileno(), 0o600)
         password = handle.read().strip()
     if len(password) < 24:
-        raise RuntimeError("Invalid saved password; remove the credential file to rotate it")
+        # Explicit local opt-in for a controlled demo only; never the default.
+        marker = directory / "allow_weak_demo_password"
+        opted_in = marker.is_file() and not marker.is_symlink() and marker.stat().st_uid == os.getuid()
+        if not opted_in or len(password) < 4:
+            raise RuntimeError("Invalid saved password; remove the credential file to rotate it")
+        print("WARNING: weak demo password enabled. Use only for a controlled demonstration; rotate after use.", flush=True)
     print("Usuario: demo | Contraseña persistente", flush=True)
     if created:
         print("Clave creada:", password, flush=True)
