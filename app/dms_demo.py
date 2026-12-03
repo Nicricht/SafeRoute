@@ -5,6 +5,8 @@ Then: python app/dms_demo.py --share
 Fallback: python app/app.py --share
 """
 import argparse
+import base64
+import io
 import inspect
 from demo_auth import demo_auth
 import time
@@ -14,6 +16,7 @@ from pathlib import Path
 
 import numpy as np
 import gradio as gr
+from PIL import Image
 from app import ROOT, load_verified_model, classify, read_split, batches, sha256
 
 MODEL_URL = "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task"
@@ -539,6 +542,85 @@ def ui_self_test():
     print("UI STATUS MAPPING PASSED (12 states)", flush=True)
 
 
+
+# Alternative capture path: the browser's native camera, without Gradio webcam streaming.
+MOBILE_START_JS = r"""
+async (_unused) => {
+    const find = id => document.getElementById(id) ||
+        document.querySelector("gradio-app")?.shadowRoot?.getElementById(id);
+    const video = find("sr-phone-video");
+    if (!video) return ["interface"];
+    if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) return ["https"];
+    if (video.srcObject) video.srcObject.getTracks().forEach(t => t.stop());
+    let stream;
+    try {
+        stream = await navigator.mediaDevices.getUserMedia({
+            audio: false, video: {facingMode: {ideal: "user"}, width: {ideal: 640}, height: {ideal: 480}}
+        });
+        video.muted = true;
+        video.playsInline = true;
+        video.srcObject = stream;
+        await video.play();
+        return ["ok"];
+    } catch (error) {
+        if (stream) stream.getTracks().forEach(t => t.stop());
+        video.srcObject = null;
+        return [error.name || "camera"];
+    }
+}
+"""
+MOBILE_FRAME_JS = r"""
+(_unused) => {
+    const video = document.getElementById("sr-phone-video") ||
+        document.querySelector("gradio-app")?.shadowRoot?.getElementById("sr-phone-video");
+    if (!video || !video.srcObject || video.readyState < 2 || !video.videoWidth || video.paused) return [""];
+    if (!video.srcObject.getVideoTracks().some(t => t.readyState === "live" && t.enabled)) return [""];
+    const canvas = document.createElement("canvas");
+    const scale = Math.min(1, 640 / Math.max(video.videoWidth, video.videoHeight));
+    canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
+    canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
+    canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
+    return [canvas.toDataURL("image/jpeg", 0.72)];
+}
+"""
+MOBILE_STOP_JS = r"""
+() => {
+    const video = document.getElementById("sr-phone-video") ||
+        document.querySelector("gradio-app")?.shadowRoot?.getElementById("sr-phone-video");
+    if (video?.srcObject) {
+        video.srcObject.getTracks().forEach(t => t.stop());
+        video.srcObject = null;
+    }
+    return [];
+}
+"""
+
+
+def decode_mobile_frame(payload):
+    prefix = "data:image/jpeg;base64,"
+    if not isinstance(payload, str) or not payload.startswith(prefix) or len(payload) > 600_000:
+        raise ValueError("Invalid mobile frame")
+    raw = base64.b64decode(payload[len(prefix):], validate=True)
+    with Image.open(io.BytesIO(raw)) as photo:
+        if photo.format != "JPEG" or max(photo.size) > 640 or min(photo.size) < 1:
+            raise ValueError("Unexpected mobile frame size")
+        return np.array(photo.convert("RGB"))
+
+
+def mobile_decoder_test():
+    buf = io.BytesIO()
+    Image.new("RGB", (32,24)).save(buf, format="JPEG")
+    payload = "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+    assert decode_mobile_frame(payload).shape == (24,32,3)
+    for invalid in ("", "data:image/png;base64,AAA", "data:image/jpeg;base64,!!!"):
+        try:
+            decode_mobile_frame(invalid)
+        except ValueError:
+            continue
+        raise AssertionError("Invalid mobile frame accepted")
+    print("MOBILE FRAME DECODER PASSED", flush=True)
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--self-test",action="store_true")
@@ -548,6 +630,7 @@ def main():
     mp, detector = load_face()
     self_test(mp,detector,model)
     ui_self_test()
+    mobile_decoder_test()
     if args.self_test:
         detector.close()
         return
@@ -575,9 +658,9 @@ def main():
         sessions[key] = (now, state)
         return state
 
-    def calibrate_now(request: gr.Request):
+    def calibrate_now(request: gr.Request, mobile=False):
         with state_lock:
-            key = session_key(request)
+            key = session_key(request) + (':phone' if mobile else '')
             now = time.monotonic()
             state = get_state(key)
             if state.get("time") is None or now - state["time"] > 3:
@@ -585,13 +668,13 @@ def main():
             sessions[key] = (now, start_setup(now))
         return "Preparando: mantén la mirada hacia la vía durante 4 segundos.", status_panel("INDETERMINADO · Configurando cámara")
 
-    def reset_now(request: gr.Request):
+    def reset_now(request: gr.Request, mobile=False):
         with state_lock:
-            sessions[session_key(request)] = (time.monotonic(), new_state())
+            sessions[session_key(request) + (':phone' if mobile else '')] = (time.monotonic(), new_state())
         return "Pulsa Preparar cámara cuando estés listo.", status_panel("INDETERMINADO · Calibra la postura inicial")
 
-    def process(image, cnn_enabled, request: gr.Request):
-        key = session_key(request)
+    def process(image, cnn_enabled, request: gr.Request, mobile=False):
+        key = session_key(request) + (':phone' if mobile else '')
         if image is None:
             with state_lock:
                 sessions[key] = (time.monotonic(), new_state())
@@ -644,6 +727,37 @@ def main():
                 sessions[session_key(request)] = (time.monotonic(), new_state())
                 return status_panel("INDETERMINADO · Conexión interrumpida"), "Sin fotogramas recientes", "Sin imagen", {}, "Reconecta la cámara y vuelve a prepararla."
         return gr.skip(), gr.skip(), gr.skip(), gr.skip(), gr.skip()
+
+    def phone_prepare(request: gr.Request):
+        return calibrate_now(request, mobile=True)
+
+    def phone_start(result, request: gr.Request):
+        reset_now(request, mobile=True)
+        messages = {
+            "NotAllowedError": "Permiso de cámara bloqueado. Revisa los permisos del navegador y del teléfono.",
+            "NotFoundError": "El navegador no encuentra una cámara.",
+            "NotReadableError": "Cámara ocupada. Cierra otras aplicaciones y vuelve a intentar.",
+            "OverconstrainedError": "La cámara no admite la configuración solicitada.",
+            "https": "Abre el enlace HTTPS directamente en Chrome o Safari.",
+            "interface": "No se encontró el visor. Recarga la página.",
+        }
+        ok = result == "ok"
+        return (gr.Timer(value=0.5, active=ok),
+                "Cámara iniciada. Cuando veas tu rostro, pulsa Preparar cámara." if ok else messages.get(result, "No se pudo iniciar la cámara. Prueba otro navegador."),
+                status_panel("INDETERMINADO · Calibra la postura inicial" if ok else "INDETERMINADO · Sin imagen"))
+
+    def phone_stop(request: gr.Request):
+        reset_now(request, mobile=True)
+        return gr.Timer(value=0.5, active=False), "Cámara detenida.", status_panel("INDETERMINADO · Sin imagen")
+
+    def phone_frame(payload, request: gr.Request):
+        try:
+            image = decode_mobile_frame(payload)
+        except (ValueError, OSError):
+            reset_now(request, mobile=True)
+            return status_panel("INDETERMINADO · Conexión interrumpida"), "No llegan imágenes. Comprueba la cámara o reiníciala."
+        panel, _, _, _, message = process(image, False, request, mobile=True)
+        return panel, message
 
     def snapshot_test(image):
         # A still image cannot establish persistence or trigger a DMS warning.
@@ -701,6 +815,18 @@ def main():
                         cnn_enabled = gr.Checkbox(label="Activar clasificación CNN (puede aumentar la latencia)", value=False)
                         cnn = gr.Textbox(label="Predicción tentativa", interactive=False)
                         scores = gr.Label(num_top_classes=3, label="Puntuaciones del modelo")
+            with gr.Accordion("Modo celular alternativo", open=False):
+                gr.Markdown("Detén la cámara principal antes de usar este modo. Abre la página directamente en el navegador y pulsa Iniciar cámara móvil.")
+                gr.HTML('<video id="sr-phone-video" autoplay playsinline muted '
+                        'style="width:100%;max-height:380px;object-fit:contain;background:#080e18;border-radius:12px"></video>')
+                with gr.Row():
+                    phone_on = gr.Button("Iniciar cámara móvil", variant="primary")
+                    phone_off = gr.Button("Detener cámara móvil")
+                phone_cal = gr.Button("Preparar cámara móvil")
+                phone_note = gr.Textbox(value="Cámara móvil detenida.", label="Conexión", interactive=False)
+                phone_status = gr.HTML(value=status_panel("INDETERMINADO · Sin imagen"))
+                phone_input = gr.Textbox(visible=False)
+                phone_timer = gr.Timer(value=0.5, active=False)
             with gr.Accordion("¿No funciona la cámara? Prueba con una foto", open=False):
                 gr.Markdown("Toma o carga una foto autorizada. Esta prueba verifica recepción y detección facial; no genera alertas.")
                 snapshot = gr.Image(sources=["upload", "webcam"], streaming=False, type="numpy", label="Foto de prueba", **camera_options)
@@ -713,6 +839,13 @@ def main():
         calibrate_btn.click(calibrate_now, None, [calibration, status], queue=False, show_progress="hidden")
         snapshot_btn.click(snapshot_test, snapshot, snapshot_result, queue=False, show_progress="hidden")
         reset_btn.click(reset_now, None, [calibration, status], queue=False, show_progress="hidden")
+        phone_on.click(phone_start, phone_input, [phone_timer, phone_note, phone_status],
+                       js=MOBILE_START_JS, queue=False, show_progress="hidden")
+        phone_off.click(phone_stop, None, [phone_timer, phone_note, phone_status],
+                        js=MOBILE_STOP_JS, queue=False, show_progress="hidden")
+        phone_cal.click(phone_prepare, None, [phone_note, phone_status], queue=False, show_progress="hidden")
+        phone_timer.tick(phone_frame, phone_input, [phone_status, phone_note],
+                         js=MOBILE_FRAME_JS, queue=False, trigger_mode="once", show_progress="hidden")
         timer = gr.Timer(1.0)
         timer.tick(watchdog, None, [status, detail, cnn, scores, calibration], queue=False, show_progress="hidden")
     if args.share:
