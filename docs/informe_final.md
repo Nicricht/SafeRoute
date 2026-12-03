@@ -35,7 +35,7 @@ Para organizar el trabajo utilizamos [Trello](https://trello.com/b/YIgCoG9o/safe
 
 Completamos la revisión del repositorio, la preparación de AWS, la instalación de las bibliotecas y la prueba de la webcam (SR-01 a SR-04). También comprobamos el funcionamiento básico de OBS, aunque todavía falta probar el respaldo MP4 y revisar la orientación y el recorte de la imagen.
 
-Al buscar el modelo anterior en AWS no encontramos sus archivos. Por eso decidimos entrenar una nueva versión. Ya completamos la validación del dataset y obtuvimos un primer modelo guardado y recargado correctamente. Comparamos dos versiones del modelo y seleccionamos la espacial usando los resultados de validación.
+Al buscar el modelo anterior en AWS no encontramos sus archivos. Por eso decidimos entrenar una nueva versión. Ya completamos la validación del dataset y obtuvimos un primer modelo guardado y recargado correctamente. Completamos tres experimentos y seleccionamos el modelo con fine-tuning parcial usando los resultados de validación.
 
 Como la presentación es el 3 de diciembre a las 18:00, organizamos una [ruta crítica](https://trello.com/c/pImPdnIk) con las tareas indispensables y sus horarios objetivo. Esto nos permite adaptar la planificación sin dar por terminadas tareas que aún no tienen evidencia.
 
@@ -210,11 +210,31 @@ Seleccionamos el modelo espacial porque obtuvo el mayor F1 macro sobre los mismo
 
 Para terminar el prototipo académico conservamos esta versión como respaldo y decidimos realizar un último experimento acotado antes de evaluar el modelo seleccionado. Dejamos para mejoras futuras la comparación adicional con regresión logística, sin afirmar que el modelo actual esté listo para seguridad vial real.
 
-**Tercer experimento: Fine-tuning parcial (pendiente de ejecución).** Hasta ahora mantuvimos congelada MobileNetV2, es decir, utilizamos los pesos aprendidos en ImageNet sin modificarlos. Fine-tuning consiste en permitir que una parte de esos pesos se ajuste a nuestro problema. En este caso queremos que las últimas capas aprendan características más relacionadas con los comportamientos del conductor. Descongelaremos las últimas 20 capas que sean elegibles, excepto BatchNormalization, que normaliza las activaciones y mantiene estadísticas aprendidas. Mantendremos esta última en modo de inferencia y utilizaremos una tasa de aprendizaje de 0,00001 para evitar cambios bruscos. Entrenaremos con 4.000 imágenes equilibradas, transformaciones moderadas, un máximo de tres épocas y la validación completa de 2.621 imágenes.
+**Tercer experimento: Fine-tuning parcial.** Hasta el segundo experimento mantuvimos congelada MobileNetV2, es decir, utilizamos los pesos aprendidos en ImageNet sin modificarlos. Fine-tuning consiste en permitir que una parte de esos pesos se ajuste a nuestro problema. Para hacerlo dejamos entrenables las últimas 20 capas elegibles de MobileNetV2, excepto BatchNormalization. Esta capa normaliza activaciones y utiliza estadísticas que preferimos mantener fijas para evitar cambios bruscos. Usamos Adam con una tasa de aprendizaje de 0,00001, una muestra equilibrada de 4.000 imágenes de entrenamiento con transformaciones moderadas y las 2.621 imágenes de validación.
 
-Como tenemos un plazo de presentación, limitamos el experimento a 36 minutos internos y una protección externa de 39 minutos con un margen de terminación de 10 segundos. Si no termina una época o validación completa, no utilizaremos sus resultados parciales para seleccionar un modelo. Solo cambiaremos el modelo activo si el candidato mejora el F1 macro de validación (accuracy como desempate) y podemos guardar, recargar y verificar sus predicciones. Conservaremos el archivo espacial original. Si el proceso falla o no mejora, mantendremos el respaldo. No usamos imágenes de prueba para seleccionar el modelo. No sabemos todavía si esta técnica mejorará los resultados, especialmente con cámaras diferentes.
+Como teníamos un plazo de presentación, fijamos un presupuesto interno de 36 minutos y un máximo de tres épocas, con una protección externa de 39 minutos. Conservamos el modelo espacial para poder regresar a él si la nueva versión no mejoraba.
 
-El código se encuentra en [fine_tuning.py](../src/fine_tuning.py). La orden de ejecución desde src/ es `timeout -k 10s 39m python -u fine_tuning.py`. La hora límite acordada para agregar funcionalidades nuevas es 15:45 del 3 de diciembre; después priorizaremos pruebas, documentación y ensayo.
+| Época | Accuracy de validación | F1 macro de validación |
+|---|---:|---:|
+| 1 | 65,28 % | 63,65 % |
+| 2 | 58,57 % | 57,64 % |
+
+El proceso terminó en 678,95 segundos (11 minutos y 19 segundos). En la segunda época bajaron ambas métricas de validación, por lo que conservamos la primera, que superó al modelo espacial. El archivo de respaldo quedó intacto. El programa guardó y recargó el nuevo candidato y lo seleccionó como modelo activo. No utilizamos las imágenes de prueba para esta decisión.
+
+| Experimento | Accuracy de validación | F1 macro de validación |
+|---|---:|---:|
+| Línea base | 52,88 % | 51,97 % |
+| Modelo espacial | 61,85 % | 60,47 % |
+| Fine-tuning parcial | 65,28 % | 63,65 % |
+
+Desde nuestra primera versión mejoramos aproximadamente 12,40 puntos porcentuales en accuracy y 11,68 puntos en F1 macro. Sin embargo, no alcanzamos la meta del 85 % en validación y la caída en la segunda época confirma que seguir entrenando no garantiza una mejora. Decidimos cerrar los experimentos para concentrarnos en evaluar el modelo independiente e integrarlo con la cámara. No sabemos todavía cómo se comportará con una perspectiva frontal. El resultado de test todavía no está disponible.
+
+- Modelo seleccionado: saferoute_finetuned_mvp.keras, copiado a saferoute_mvp.keras.
+- SHA-256: 5ac3fd36d055e31621dbdc251bbca584b7612f968e447c7fee1af9c1572bf837.
+- Código: [fine_tuning.py](../src/fine_tuning.py).
+- Evidencia agregada: [experimento_03.json](evidencias/experimento_03.json).
+
+La hora límite para nuevas funcionalidades sigue siendo 15:45 del 3 de diciembre; después priorizaremos pruebas, documentación y ensayo.
 
 **¿Cómo evaluaremos el modelo definitivo?** Accuracy indica la proporción total de predicciones correctas. Precision indica cuántas de las predicciones de una clase son realmente de esa clase. Recall indica cuántos ejemplos reales de una clase logramos identificar. F1 combina precision y recall mediante su media armónica. El promedio macro da el mismo peso a las diez clases. Además utilizaremos una matriz de confusión, que permite observar qué clases se confunden entre sí, con filas de etiquetas reales y columnas de predicciones.
 
@@ -227,8 +247,8 @@ Reservamos las 2.423 imágenes de prueba para evaluar el modelo seleccionado. No
 | Recall macro | Pendiente |
 | F1 macro | Pendiente |
 | Matriz de confusión y métricas por clase | Pendiente |
-| Tiempo de entrenamiento e inferencia | Línea base: 380,52 s; segundo experimento: 1.917,31 s; inferencia final pendiente |
-| Identificador del artefacto evaluado | Modelo espacial seleccionado y recargado; test pendiente |
+| Tiempo de entrenamiento e inferencia | Línea base: 380,52 s; segundo experimento: 1.917,31 s; fine-tuning: 678,95 s; inferencia final pendiente |
+| Identificador del artefacto evaluado | Modelo fine-tuned seleccionado y recargado; test pendiente |
 
 ### 3.4. Interfaz de usuario
 Para el prototipo elegimos Gradio porque permite crear una interfaz web directamente con Python. Primero hicimos una prueba sin el modelo de clasificación para comprobar que los fotogramas llegaban correctamente al servidor. La respuesta de AWS mostraba un valor de tiempo que cambiaba cuando recibía una nueva imagen. Así pudimos verificar que la cámara transmitía de manera continua y que el botón Stop detenía el envío.
@@ -281,7 +301,7 @@ Reservado para el instructor. Idea __/10; Aplicación __/30; Resultado __/30; Ge
 - [PR borrador #1](https://github.com/Nicricht/SafeRoute/pull/1).
 - [Tablero Trello](https://trello.com/b/YIgCoG9o/saferoute-capstone-sic-2026).
 
-**Próxima actualización:** incorporar el resultado real del último fine-tuning, la evaluación independiente del modelo seleccionado y las pruebas de integración. Mantener las evidencias libres de credenciales e imágenes privadas.
+**Próxima actualización:** incorporar la evaluación independiente del modelo seleccionado y las pruebas de integración. Mantener las evidencias libres de credenciales e imágenes privadas.
 
 ### Registro de EDA: conteo por clase tras limpieza
 
