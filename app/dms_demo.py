@@ -329,58 +329,101 @@ UI_CSS = """
 #sr-calibration textarea {font-size: 14px;}
 #sr-footer {font-size: 13px; color: #b4c1d3; text-align: center; padding: 8px;}
 #sr-shell button {min-height: 44px; border-radius: 10px;}
+#sr-shell button.primary, #sr-shell button.primary:hover {background: #36d6a1 !important; color: #081b18 !important;}
+#sr-shell #sr-technical {min-width:0 !important; max-width:100%; overflow:hidden !important;}
+#sr-technical button, #sr-technical button *, #sr-technical summary, #sr-technical summary * {color:#eaf0f7 !important;}
+#sr-technical textarea, #sr-technical label, #sr-calibration label, #sr-calibration label span {color:#eaf0f7 !important;}
+#sr-technical .wrap, #sr-technical .block {min-width:0 !important; max-width:100%;}
+#sr-camera label, #sr-camera .label-wrap {background:#142033 !important;color:#eaf0f7 !important;}
+#sr-camera label span, #sr-camera .label-wrap span {color:#eaf0f7 !important;}
 #sr-help p {font-size: 14px; color: #c5d0df;}
 @media (max-width: 600px) {#sr-shell {padding: 12px 0;} .sr-state {min-height: 180px;}}
 """
 
 
 def status_panel(status):
-    # Only fixed, curated text is inserted into HTML.
-    if status.startswith("AVISO"):
+    # Fixed text only. Inline styles keep the signal readable even when
+    # Gradio's HTML component applies its own typography and color rules.
+    palettes = {
+        "alert": ("#ff8594", "#381b29", "#ff8594", "ALERTA EXPERIMENTAL"),
+        "watch": ("#ffd166", "#382c18", "#ffd166", "OBSERVANDO"),
+        "ok": ("#59e0af", "#15352e", "#59e0af", "MONITOREO ACTIVO"),
+        "idle": ("#e2e8f0", "#263345", "#94a3b8", "SIN EVALUACIÓN"),
+    }
+    if status.startswith(("AVISO", "Observando")):
+        kind = "alert" if status.startswith("AVISO") else "watch"
         if "Cierre ocular" in status:
-            kind, symbol, title, message = "alert", "!", "Cierre ocular prolongado", "Se detectó una señal de cierre de ambos ojos."
+            title = "Ojos cerrados" if kind == "alert" else "Cierre de ojos observado"
+            message = "Señal estimada de cierre de ambos ojos. Abre los ojos." if kind == "alert" else "Comprobando si el cierre se mantiene."
+            glyph = "eye"
+        elif "orientación de cabeza" in status:
+            title = "Cabeza girada"
+            message = "Vuelve a mirar al frente." if kind == "alert" else "Comprobando si el giro se mantiene."
+            glyph = "head"
+        elif "Desplazamiento ocular" in status:
+            title = "Cambio de mirada estimado"
+            message = "Vuelve a mirar al punto frontal." if kind == "alert" else "Comprobando si el cambio se mantiene."
+            glyph = "gaze"
         else:
-            kind, symbol, title, message = "alert", "!", "Posible distracción", "Vuelve a mirar hacia el frente de la simulación."
-    elif status.startswith("Observando"):
-        kind, symbol, title, message = "watch", "◷", "Evaluando una señal", "Mantén la postura de prueba. Todavía no hay un aviso."
+            title, message, glyph = "Señal facial", "Revisa la postura.", "warn"
     elif status.startswith("Sin señal"):
-        kind, symbol, title, message = "ok", "✓", "Sin señales persistentes", "No se observan señales faciales persistentes. No confirma atención."
+        kind, title, message, glyph = "ok", "Sin señales persistentes", "No se confirma que estés atento.", "check"
     elif "Calibra" in status:
-        kind, symbol, title, message = "idle", "◎", "Calibra tu postura", "Mira al frente con los ojos abiertos y pulsa Calibrar."
+        kind, title, message, glyph = "idle", "Calibra tu postura", "Mira al frente y pulsa Calibrar.", "camera"
     elif "Rostro no visible" in status:
-        kind, symbol, title, message = "idle", "◎", "Rostro no detectado", "Ajusta la cámara o mejora la iluminación."
+        kind, title, message, glyph = "idle", "Rostro no detectado", "Ajusta la cámara o la iluminación.", "camera"
     elif "Varios rostros" in status:
-        kind, symbol, title, message = "idle", "◎", "Más de un rostro", "Deja solamente a la persona que realiza la prueba frente a la cámara."
+        kind, title, message, glyph = "idle", "Más de un rostro", "Solo una persona frente a la cámara.", "camera"
     elif "Mirada no estimable" in status:
-        kind, symbol, title, message = "idle", "◎", "Visibilidad insuficiente", "Mira al frente y mejora la iluminación."
-    elif "Sin imagen" in status or "Esperando cámara" in status or "Sin fotogramas" in status:
-        kind, symbol, title, message = "idle", "▷", "Inicia la cámara", "Activa la cámara para comenzar la demostración."
+        kind, title, message, glyph = "idle", "Mirada no detectable", "Mira al frente y mejora la luz.", "eye"
+    elif any(x in status for x in ("Sin imagen", "Esperando cámara", "Sin fotogramas")):
+        kind, title, message, glyph = "idle", "Inicia la cámara", "Activa la cámara para comenzar.", "camera"
     else:
-        kind, symbol, title, message = "idle", "◎", "No podemos evaluar la señal", "Revisa la cámara e intenta calibrar nuevamente."
+        kind, title, message, glyph = "idle", "No podemos evaluar la señal", "Revisa la cámara y vuelve a calibrar.", "warn"
+    icons = {
+        "eye": '<path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6Z"/><path d="m4 4 16 16"/>',
+        "head": '<path d="M13 3a7 7 0 0 0-7 7v3l-2 3h4v4h7v-4a7 7 0 0 0-2-13Z"/><path d="M17 5h5v5m0-5-5 5"/>',
+        "gaze": '<path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12Z"/><circle cx="15" cy="12" r="2.5"/>',
+        "check": '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
+        "camera": '<rect x="3" y="6" width="18" height="13" rx="3"/><circle cx="12" cy="12" r="3"/><path d="M8 6l2-3h4l2 3"/>',
+        "warn": '<path d="M12 3 2 21h20L12 3Z"/><path d="M12 9v5m0 3h.01"/>',
+    }
+    fg, bg, border, tag = palettes[kind]
+    # No inference or safety claims are added to the underlying experimental signal.
     return (
-        f'<div class="sr-state sr-{kind}" role="status" aria-live="polite">'
-        f'<div class="sr-symbol" aria-hidden="true">{symbol}</div>'
-        f'<div class="sr-title">{title}</div>'
-        f'<div class="sr-message">{message}</div></div>'
+        f'<div class="sr-state sr-{kind}" role="status" aria-live="polite" '
+        f'style="box-sizing:border-box;width:100%;min-height:260px;display:flex;flex-direction:column;'
+        f'align-items:center;justify-content:center;gap:14px;text-align:center;padding:28px 16px;'
+        f'background:{bg};border:3px solid {border};border-radius:18px;color:{fg} !important;overflow-wrap:anywhere;">'
+        f'<div style="color:{fg} !important;font-size:13px;font-weight:800;letter-spacing:1.5px;">{tag}</div>'
+        f'<svg aria-hidden="true" width="76" height="76" viewBox="0 0 24 24" fill="none" '
+        f'stroke="{fg}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" '
+        f'style="width:76px;height:76px;flex-shrink:0;color:{fg};">{icons[glyph]}</svg>'
+        f'<div style="color:{fg} !important;font-size:clamp(25px,3vw,36px);font-weight:800;line-height:1.15;">{title}</div>'
+        f'<div style="color:#f1f5f9 !important;font-size:17px;line-height:1.5;max-width:340px;">{message}</div></div>'
     )
 
 
 def ui_self_test():
     cases = [
-        ("Sin señal facial persistente (no confirma atención)", "sr-ok", "No confirma atención"),
-        ("Observando señal · Cambio de orientación de cabeza", "sr-watch", "Todavía no hay un aviso"),
-        ("AVISO EXPERIMENTAL · Cambio de orientación de cabeza", "sr-alert", "Posible distracción"),
-        ("AVISO EXPERIMENTAL · Cierre ocular bilateral estimado", "sr-alert", "Cierre ocular prolongado"),
-        ("INDETERMINADO · Rostro no visible", "sr-idle", "Rostro no detectado"),
-        ("INDETERMINADO · Calibra la postura inicial", "sr-idle", "Calibra tu postura"),
-        ("INDETERMINADO · Mirada no estimable con esta imagen", "sr-idle", "Visibilidad insuficiente"),
-        ("INDETERMINADO · Sin imagen", "sr-idle", "Inicia la cámara"),
-        ("INDETERMINADO · MediaPipe no disponible", "sr-idle", "No podemos evaluar"),
+        ("Sin señal facial persistente (no confirma atención)", "sr-ok", "No se confirma", "#59e0af"),
+        ("Observando señal · Cambio de orientación de cabeza", "sr-watch", "Cabeza girada", "#ffd166"),
+        ("AVISO EXPERIMENTAL · Cambio de orientación de cabeza", "sr-alert", "Cabeza girada", "#ff8594"),
+        ("AVISO EXPERIMENTAL · Cierre ocular bilateral estimado", "sr-alert", "Ojos cerrados", "#ff8594"),
+        ("AVISO EXPERIMENTAL · Desplazamiento ocular estimado", "sr-alert", "Cambio de mirada estimado", "#ff8594"),
+        ("Observando señal · Cierre ocular bilateral estimado", "sr-watch", "Cierre de ojos observado", "#ffd166"),
+        ("Observando señal · Desplazamiento ocular estimado", "sr-watch", "Cambio de mirada estimado", "#ffd166"),
+        ("INDETERMINADO · Rostro no visible", "sr-idle", "Rostro no detectado", "#94a3b8"),
+        ("INDETERMINADO · Calibra la postura inicial", "sr-idle", "Calibra tu postura", "#94a3b8"),
+        ("INDETERMINADO · Mirada no estimable con esta imagen", "sr-idle", "Mirada no detectable", "#94a3b8"),
+        ("INDETERMINADO · Sin imagen", "sr-idle", "Inicia la cámara", "#94a3b8"),
+        ("INDETERMINADO · MediaPipe no disponible", "sr-idle", "No podemos evaluar", "#94a3b8"),
     ]
-    for raw, css, title in cases:
+    for raw, css, title, border in cases:
         rendered = status_panel(raw)
-        assert css in rendered and title in rendered, raw
-    print("UI STATUS MAPPING PASSED", flush=True)
+        assert css in rendered and title in rendered and f"border:3px solid {border}" in rendered, raw
+        assert 'role="status"' in rendered and "<svg" in rendered
+    print("UI STATUS MAPPING PASSED (12 states)", flush=True)
 
 
 def main():
@@ -422,7 +465,7 @@ def main():
             key = session_key(request)
             state, message = calibrate(get_state(key))
             sessions[key] = (time.monotonic(), state)
-        return message
+        return "Calibración lista" if message.startswith("Referencia facial y ocular registrada") else message
 
     def reset_now(request: gr.Request):
         with state_lock:
@@ -483,7 +526,7 @@ def main():
                                              interactive=False, elem_id="sr-calibration")
                 with gr.Column(scale=2, min_width=280):
                     status = gr.HTML(value=status_panel("INDETERMINADO · Esperando cámara"), elem_id="sr-status")
-                    with gr.Accordion("Información técnica", open=False):
+                    with gr.Accordion("Detalles del sistema", open=False, elem_id="sr-technical"):
                         detail = gr.Textbox(label="Mediciones faciales", lines=5, interactive=False)
                         gr.Markdown("**CNN experimental:** accuracy 65,17%; F1 macro 62,58%. "
                                     "La CNN no activa avisos y no confirma atención ni seguridad.")
