@@ -285,6 +285,8 @@ Usamos el modelo Face Landmarker de Google en su versión float16/1, descargado 
 
 **Primera ejecución híbrida con cámara.** La salida compartida por el usuario mostró un rostro detectado, coeficientes de cierre ocular izquierdo 0,41 y derecho 0,36, procesamiento total de 319 ms en una muestra y estado indeterminado porque no existía referencia neutral. La CNN mostró c5 (manipular radio) con puntuación redondeada al 100 %. No contamos con una etiqueta real de la conducta ni una secuencia temporal completa para verificar esa clasificación. Esta ejecución confirma detección facial positiva y procesamiento híbrido en directo, pero no confirma calibración, orientación relativa, avisos persistentes, rendimiento sostenido ni mejora de exactitud. El siguiente paso es comprobar la calibración y las señales faciales en una demostración controlada, manteniendo separadas las predicciones CNN y evitando afirmar seguridad real.
 
+**Incidencia de calibración.** Durante la prueba de cámara, la solicitud de calibración quedó en cola durante al menos 37,8 segundos. Identificamos que los controles compartían el grupo de concurrencia con la transmisión continua de Gradio. Modificamos la aplicación para ejecutar calibración y reinicio fuera de la cola, mediante estado numérico aislado por sesión y un bloqueo breve para las actualizaciones. Las predicciones CNN se trasladaron a un panel técnico plegable. La corrección está versionada, pero falta comprobar su ejecución en AWS. No guardamos imágenes personales en el estado de sesión ni en el repositorio.
+
 ### 3.5. Pruebas y mejoras
 | Prueba | Resultado comprobado |
 |---|---|
