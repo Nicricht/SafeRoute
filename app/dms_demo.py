@@ -26,6 +26,7 @@ HEAD_GAZE_ALERT_S = 1.5
 MIN_ALERT_SAMPLES = 3
 SETUP_SECONDS = 4.0
 SETUP_TIMEOUT = 18.0
+HEAD_ONLY_AFTER_S = 10.0
 
 
 def load_face():
@@ -142,7 +143,7 @@ def observe(mp, detector, image):
 
 def new_state():
     return {"reference": None, "eye_reference": None, "iris_reference": None, "latest": None, "time": None, "signal": None,
-            "since": None, "frames": 0, "calibration_samples": [], "sample_number": 0, "setup_started": None}
+            "since": None, "frames": 0, "calibration_samples": [], "sample_number": 0, "setup_started": None, "head_samples": []}
 
 
 def angle_between(a,b):
@@ -192,6 +193,18 @@ def start_setup(now):
     return state
 
 
+def head_reference(state, now):
+    # Accept only stable visible face for a limited orientation-only mode.
+    last = state.get("latest")
+    if not last or last.get("faces") != 1 or not last.get("valid") or state.get("time") is None or now-state["time"] > 2:
+        return None
+    samples = [(t,o) for t,o in state.get("head_samples", [])
+               if 0 <= now-t <= 4 and angle_between(last["rotation"],o["rotation"]) <= 8]
+    if len(samples) < 4 or samples[-1][0]-samples[0][0] < 1.5:
+        return None
+    return last["rotation"]
+
+
 def guided_setup(state, now):
     started = state.get("setup_started")
     if started is None:
@@ -205,6 +218,12 @@ def guided_setup(state, now):
         if candidate.get("reference") is not None:
             candidate["setup_started"] = None
             return candidate, "INDETERMINADO · Configuración lista", "Cámara lista. Monitoreo activo en el siguiente fotograma."
+        if now-started >= HEAD_ONLY_AFTER_S:
+            rotation = head_reference(state, now)
+            if rotation is not None:
+                state.update(reference=rotation, eye_reference=None, iris_reference=None,
+                             setup_started=None, signal=None, since=None, frames=0)
+                return state, "INDETERMINADO · Configuración limitada", "Cámara lista: solo orientación de cabeza. Ojos y mirada no disponibles. Cambia el ángulo para habilitarlos."
         return state, "INDETERMINADO · Configurando cámara", message
     elapsed = min(4, int(now - started))
     return state, "INDETERMINADO · Configurando cámara", f"Mira hacia la vía frontal, ojos abiertos ({elapsed}/4 s; {len(samples)} muestras)."
@@ -219,7 +238,12 @@ def assess(obs, state, now):
         history.append((now,obs))
     elif obs.get("faces") != 1 or not obs.get("valid"):
         history = []
-    state.update(latest=obs, time=now, calibration_samples=history[-12:], sample_number=state.get("sample_number",0)+1)
+    head_history = [] if gap else [(t,o) for t,o in state.get("head_samples",[]) if now-t <= 4]
+    if obs.get("faces") == 1 and obs.get("valid"):
+        head_history.append((now,obs))
+    else:
+        head_history = []
+    state.update(latest=obs, time=now, calibration_samples=history[-12:], head_samples=head_history[-16:], sample_number=state.get("sample_number",0)+1)
     if obs.get("faces") != 1 or not obs.get("valid"):
         state.update(signal=None, since=None, frames=0)
         reason = "Rostro no visible" if obs.get("faces") == 0 else (
@@ -251,7 +275,9 @@ def assess(obs, state, now):
               "Cambio de orientación de cabeza" if angle >= 25 else
               "Desplazamiento ocular estimado" if gaze is True else None)
     if signal is None and gaze is None:
-        state.update(signal=None,since=None,frames=0)
+        state.update(signal=None, since=None, frames=0)
+        if base is None:
+            return "INDETERMINADO · Solo orientación de cabeza", detail, state
         return "INDETERMINADO · Mirada no estimable con esta imagen", detail, state
     if signal is None:
         state.update(signal=None, since=None, frames=0)
@@ -345,7 +371,19 @@ def self_test(mp, detector, model):
     _, _, failed = assess({"faces":0}, failed, 68)
     failed, failed_status, _ = guided_setup(failed, 68)
     assert failed["reference"] is None and "no completada" in failed_status
-    print("GUIDED CAMERA SETUP PASSED (synthetic only)", flush=True)
+    limited = start_setup(70)
+    no_iris = {**neutral, "iris": [None,None]}
+    for i in range(41):
+        t = 70 + i * 0.25
+        _, _, limited = assess(no_iris, limited, t)
+        limited, limited_status, _ = guided_setup(limited, t)
+    assert "limitada" in limited_status and limited["reference"] is not None
+    assert limited["eye_reference"] is None and limited["iris_reference"] is None
+    assert "Solo orientación" in assess(no_iris, limited, 80.25)[0]
+    for t in (81,81.5,82,82.5):
+        label, _, limited = assess(turned, limited, t)
+    assert label.startswith("AVISO")
+    print("GUIDED CAMERA SETUP PASSED (full and head-only synthetic modes)", flush=True)
     print("DMS EARLY WARNING TIMING PASSED (synthetic only)", flush=True)
     print("DMS SIGNAL RULES PASSED (synthetic iris, head, closure, recovery)",flush=True)
     probe, _ = next(batches(read_split("val").iloc[:1], 1))
@@ -435,6 +473,8 @@ def status_panel(status):
         kind, title, message, glyph = "ok", "Sin señales persistentes", "No se confirma que estés atento.", "check"
     elif "Configurando cámara" in status:
         kind, title, message, glyph = "idle", "Preparando cámara", "Mantén la mirada hacia el frente con los ojos abiertos.", "camera"
+    elif "Configuración limitada" in status or "Solo orientación de cabeza" in status:
+        kind, title, message, glyph = "idle", "Solo seguimiento de cabeza", "No se pueden medir los ojos ni la mirada con esta cámara.", "head"
     elif "Configuración lista" in status:
         kind, title, message, glyph = "idle", "Cámara preparada", "Iniciando monitoreo.", "check"
     elif "Configuración no completada" in status:
@@ -595,6 +635,8 @@ def main():
             entry = sessions.get(session_key(request))
             last = entry[1].get("time") if entry else None
             if last is not None and time.monotonic() - last <= 3:
+                return gr.skip(), gr.skip(), gr.skip(), gr.skip(), gr.skip()
+            if entry and entry[1].get("setup_started") is not None and time.monotonic() - entry[1]["setup_started"] < 3:
                 return gr.skip(), gr.skip(), gr.skip(), gr.skip(), gr.skip()
             if entry and entry[1].get("setup_started") is not None and time.monotonic() - entry[1]["setup_started"] < SETUP_TIMEOUT:
                 return status_panel("INDETERMINADO · Conexión interrumpida"), "Sin fotogramas recientes", "Sin imagen", {}, "Esperando video. Comprueba la conexión."
