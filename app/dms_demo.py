@@ -19,6 +19,12 @@ from app import ROOT, load_verified_model, classify, read_split, batches, sha256
 MODEL_URL = "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task"
 MODEL_HASH = "64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff"
 
+# Stationary-demo hypotheses only; not validated limits for transport safety.
+STREAM_INTERVAL_S = 0.25
+EYE_ALERT_S = 1.0
+HEAD_GAZE_ALERT_S = 1.5
+MIN_ALERT_SAMPLES = 3
+
 
 def load_face():
     import mediapipe as mp
@@ -229,8 +235,8 @@ def assess(obs, state, now):
         state["frames"] += 1
     duration = max(0, now-state["since"])
     detail += f"\nPersistencia observada: {duration:.1f} s; {state['frames']} muestras."
-    threshold = 1.5 if signal=="Cierre ocular bilateral estimado" else 2.0
-    if duration >= threshold and state["frames"] >= 3:
+    threshold = EYE_ALERT_S if signal=="Cierre ocular bilateral estimado" else HEAD_GAZE_ALERT_S
+    if duration >= threshold and state["frames"] >= MIN_ALERT_SAMPLES:
         return "AVISO EXPERIMENTAL · " + signal, detail, state
     return "Observando señal · " + signal, detail, state
 
@@ -282,6 +288,23 @@ def self_test(mp, detector, model):
     ambiguous={**neutral,"iris":[[0.16,0.0],[-0.16,0.0]]}
     assert assess(ambiguous,state,18)[0].startswith("INDETERMINADO")
     assert assess({"faces":0},state,18.5)[0].startswith("INDETERMINADO")
+    # Exact transition boundaries with synthetic observations at 4 Hz.
+    for obs_case, limit in ((closed, EYE_ALERT_S), (turned, HEAD_GAZE_ALERT_S),
+                            (shifted, HEAD_GAZE_ALERT_S)):
+        calibrated = {**new_state(), "reference": identity, "eye_reference": [0.30, 0.30],
+                      "iris_reference": [[0.0, 0.0], [0.0, 0.0]]}
+        for i in range(int(limit / STREAM_INTERVAL_S) + 1):
+            elapsed = i * STREAM_INTERVAL_S
+            label, _, calibrated = assess(obs_case, calibrated, 20 + elapsed)
+            expected = "AVISO" if elapsed >= limit else "Observando"
+            assert label.startswith(expected), (label, elapsed, limit)
+        assert assess(neutral, calibrated, 22)[0].startswith("Sin señal")
+        # Two frames, even if separated by the persistence threshold, are not sufficient.
+        calibrated = {**new_state(), "reference": identity, "eye_reference": [0.30, 0.30],
+                      "iris_reference": [[0.0, 0.0], [0.0, 0.0]]}
+        _, _, calibrated = assess(obs_case, calibrated, 30)
+        assert assess(obs_case, calibrated, 30 + limit)[0].startswith("Observando")
+    print("DMS EARLY WARNING TIMING PASSED (synthetic only)", flush=True)
     print("DMS SIGNAL RULES PASSED (synthetic iris, head, closure, recovery)",flush=True)
     probe, _ = next(batches(read_split("val").iloc[:1], 1))
     image = probe[0].astype(np.uint8)
@@ -346,23 +369,23 @@ def status_panel(status):
     # Gradio's HTML component applies its own typography and color rules.
     palettes = {
         "alert": ("#ff8594", "#381b29", "#ff8594", "ALERTA EXPERIMENTAL"),
-        "watch": ("#ffd166", "#382c18", "#ffd166", "OBSERVANDO"),
+        "watch": ("#ffd166", "#382c18", "#ffd166", "AVISO TEMPRANO"),
         "ok": ("#59e0af", "#15352e", "#59e0af", "MONITOREO ACTIVO"),
         "idle": ("#e2e8f0", "#263345", "#94a3b8", "SIN EVALUACIÓN"),
     }
     if status.startswith(("AVISO", "Observando")):
         kind = "alert" if status.startswith("AVISO") else "watch"
         if "Cierre ocular" in status:
-            title = "Ojos cerrados" if kind == "alert" else "Cierre de ojos observado"
-            message = "Señal estimada de cierre de ambos ojos. Abre los ojos." if kind == "alert" else "Comprobando si el cierre se mantiene."
+            title = "Cierre ocular prolongado" if kind == "alert" else "Cierre de ojos observado"
+            message = "Señal estimada de cierre de ambos ojos. Abre los ojos." if kind == "alert" else "Abre los ojos. Señal inicial estimada."
             glyph = "eye"
         elif "orientación de cabeza" in status:
             title = "Cabeza girada"
-            message = "Vuelve a mirar al frente." if kind == "alert" else "Comprobando si el giro se mantiene."
+            message = "Vuelve a mirar al frente." if kind == "alert" else "Vuelve a mirar al frente. Señal inicial."
             glyph = "head"
         elif "Desplazamiento ocular" in status:
             title = "Cambio de mirada estimado"
-            message = "Vuelve a mirar al punto frontal." if kind == "alert" else "Comprobando si el cambio se mantiene."
+            message = "Vuelve a mirar al punto frontal." if kind == "alert" else "Vuelve a mirar al punto frontal. Señal inicial."
             glyph = "gaze"
         else:
             title, message, glyph = "Señal facial", "Revisa la postura.", "warn"
@@ -409,7 +432,7 @@ def ui_self_test():
         ("Sin señal facial persistente (no confirma atención)", "sr-ok", "No se confirma", "#59e0af"),
         ("Observando señal · Cambio de orientación de cabeza", "sr-watch", "Cabeza girada", "#ffd166"),
         ("AVISO EXPERIMENTAL · Cambio de orientación de cabeza", "sr-alert", "Cabeza girada", "#ff8594"),
-        ("AVISO EXPERIMENTAL · Cierre ocular bilateral estimado", "sr-alert", "Ojos cerrados", "#ff8594"),
+        ("AVISO EXPERIMENTAL · Cierre ocular bilateral estimado", "sr-alert", "Cierre ocular prolongado", "#ff8594"),
         ("AVISO EXPERIMENTAL · Desplazamiento ocular estimado", "sr-alert", "Cambio de mirada estimado", "#ff8594"),
         ("Observando señal · Cierre ocular bilateral estimado", "sr-watch", "Cierre de ojos observado", "#ffd166"),
         ("Observando señal · Desplazamiento ocular estimado", "sr-watch", "Cambio de mirada estimado", "#ffd166"),
@@ -472,7 +495,7 @@ def main():
             sessions[session_key(request)] = (time.monotonic(), new_state())
         return "Calibra nuevamente", status_panel("INDETERMINADO · Calibra la postura inicial")
 
-    def process(image, request: gr.Request):
+    def process(image, cnn_enabled, request: gr.Request):
         key = session_key(request)
         if image is None:
             with state_lock:
@@ -489,8 +512,18 @@ def main():
             with state_lock:
                 sessions[key] = (time.monotonic(),new_state())
             status,detail = "INDETERMINADO · MediaPipe no disponible","Usa el respaldo CNN si persiste"
-        cnn, scores, _ = classify(model,image)
-        detail += f"\nProcesamiento total: {(time.monotonic()-started)*1000:.0f} ms"
+        face_ms = (time.monotonic()-started)*1000
+        # The independent CNN is not required to produce facial warnings.
+        # Keep it optional so it cannot slow the default monitoring path.
+        if cnn_enabled:
+            try:
+                cnn, scores, _ = classify(model,image)
+            except Exception as error:
+                print("CNN ERROR:",type(error).__name__,flush=True)
+                cnn, scores = "CNN no disponible", {}
+        else:
+            cnn, scores = "CNN pausada para priorizar avisos faciales", {}
+        detail += f"\nProcesamiento facial: {face_ms:.0f} ms | Total servidor: {(time.monotonic()-started)*1000:.0f} ms"
         return status_panel(status),status+"\n"+detail,cnn,scores
 
     def watchdog(request: gr.Request):
@@ -530,12 +563,13 @@ def main():
                         detail = gr.Textbox(label="Mediciones faciales", lines=5, interactive=False)
                         gr.Markdown("**CNN experimental:** accuracy 65,17%; F1 macro 62,58%. "
                                     "La CNN no activa avisos y no confirma atención ni seguridad.")
+                        cnn_enabled = gr.Checkbox(label="Activar clasificación CNN (puede aumentar la latencia)", value=False)
                         cnn = gr.Textbox(label="Predicción tentativa", interactive=False)
                         scores = gr.Label(num_top_classes=3, label="Puntuaciones del modelo")
             gr.HTML('<footer id="sr-footer">Demostración experimental · No usar durante la conducción real. '
                     'Utiliza únicamente imágenes con consentimiento.</footer>')
-        camera.stream(process, [camera], [status, detail, cnn, scores],
-                      time_limit=120, stream_every=0.5, concurrency_limit=1, show_progress="hidden")
+        camera.stream(process, [camera, cnn_enabled], [status, detail, cnn, scores],
+                      time_limit=120, stream_every=STREAM_INTERVAL_S, concurrency_limit=1, show_progress="hidden")
         calibrate_btn.click(calibrate_now, None, calibration, queue=False, show_progress="hidden")
         reset_btn.click(reset_now, None, [calibration, status], queue=False, show_progress="hidden")
         timer = gr.Timer(1.0)
