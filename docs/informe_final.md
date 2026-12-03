@@ -387,6 +387,8 @@ Implementamos app/dms_demo.py como versión separada, preservando app/hybrid_dem
 
 **Alternativa de cámara móvil.** Tras un nuevo reporte de cámara no disponible pese a aceptar permisos, agregamos `Modo celular alternativo` en `b7c3c1ab`. Usa la API nativa del navegador getUserMedia, vista previa con playsinline y captura JPEG acotada a 640 píxeles en el lado mayor, sin utilizar el componente de transmisión webcam de Gradio. El backend comparte las reglas de detección, mantiene una referencia separada para el modo móvil y muestra errores de permisos, cámara ocupada, falta de cámara o contexto HTTPS. El envío periódico es experimental, no se almacena video de forma intencional y el modelo permanece sin cambios. Incluimos autoprueba del decodificador; falta ejecutar en AWS y comprobar en el teléfono. No se ha establecido la causa exacta del fallo original.
 
+**Simplificación de estado visual.** Por solicitud del usuario, `fd94cc5c` reemplaza el mensaje principal «Mirada no detectable» por «Monitoreo parcial». Se conserva el estado interno indeterminado y el diagnóstico técnico, sin cambiar las señales, umbrales ni demás avisos. Verificación visual en AWS pendiente.
+
 ### 3.5. Pruebas y mejoras
 | Prueba | Resultado comprobado |
 |---|---|
