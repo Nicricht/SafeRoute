@@ -208,7 +208,13 @@ Mejoramos la exactitud en aproximadamente 8,97 puntos porcentuales y F1 macro en
 
 Seleccionamos el modelo espacial porque obtuvo el mayor F1 macro sobre los mismos datos de validación. El programa guardó y verificó el modelo completo y lo dejó como saferoute_mvp.keras para la evaluación. Conservamos la línea base. No utilizamos test para elegir la versión. El SHA-256 del modelo seleccionado es cf8101936d31f39490076b5e72c189317c5b8aad46b26462e9948cc56cdec309. Los resultados agregados están en [experimento_02.json](evidencias/experimento_02.json).
 
-Para terminar el prototipo académico priorizamos evaluar esta versión e integrarla con la cámara. Dejamos para mejoras futuras la comparación adicional con regresión logística y otros ajustes, sin afirmar que el modelo actual esté listo para seguridad vial real.
+Para terminar el prototipo académico conservamos esta versión como respaldo y decidimos realizar un último experimento acotado antes de evaluar el modelo seleccionado. Dejamos para mejoras futuras la comparación adicional con regresión logística, sin afirmar que el modelo actual esté listo para seguridad vial real.
+
+**Tercer experimento: Fine-tuning parcial (pendiente de ejecución).** Hasta ahora mantuvimos congelada MobileNetV2, es decir, utilizamos los pesos aprendidos en ImageNet sin modificarlos. Fine-tuning consiste en permitir que una parte de esos pesos se ajuste a nuestro problema. En este caso queremos que las últimas capas aprendan características más relacionadas con los comportamientos del conductor. Descongelaremos las últimas 20 capas que sean elegibles, excepto BatchNormalization, que normaliza las activaciones y mantiene estadísticas aprendidas. Mantendremos esta última en modo de inferencia y utilizaremos una tasa de aprendizaje de 0,00001 para evitar cambios bruscos. Entrenaremos con 4.000 imágenes equilibradas, transformaciones moderadas, un máximo de tres épocas y la validación completa de 2.621 imágenes.
+
+Como tenemos un plazo de presentación, limitamos el experimento a 36 minutos internos y una protección externa de 39 minutos con un margen de terminación de 10 segundos. Si no termina una época o validación completa, no utilizaremos sus resultados parciales para seleccionar un modelo. Solo cambiaremos el modelo activo si el candidato mejora el F1 macro de validación (accuracy como desempate) y podemos guardar, recargar y verificar sus predicciones. Conservaremos el archivo espacial original. Si el proceso falla o no mejora, mantendremos el respaldo. No usamos imágenes de prueba para seleccionar el modelo. No sabemos todavía si esta técnica mejorará los resultados, especialmente con cámaras diferentes.
+
+El código se encuentra en [fine_tuning.py](../src/fine_tuning.py). La orden de ejecución desde src/ es `timeout -k 10s 39m python -u fine_tuning.py`. La hora límite acordada para agregar funcionalidades nuevas es 15:45 del 3 de diciembre; después priorizaremos pruebas, documentación y ensayo.
 
 **¿Cómo evaluaremos el modelo definitivo?** Accuracy indica la proporción total de predicciones correctas. Precision indica cuántas de las predicciones de una clase son realmente de esa clase. Recall indica cuántos ejemplos reales de una clase logramos identificar. F1 combina precision y recall mediante su media armónica. El promedio macro da el mismo peso a las diez clases. Además utilizaremos una matriz de confusión, que permite observar qué clases se confunden entre sí, con filas de etiquetas reales y columnas de predicciones.
 
@@ -275,7 +281,7 @@ Reservado para el instructor. Idea __/10; Aplicación __/30; Resultado __/30; Ge
 - [PR borrador #1](https://github.com/Nicricht/SafeRoute/pull/1).
 - [Tablero Trello](https://trello.com/b/YIgCoG9o/saferoute-capstone-sic-2026).
 
-**Próxima actualización:** incorporar la evaluación independiente del modelo seleccionado y las pruebas de integración. Mantener las evidencias libres de credenciales e imágenes privadas.
+**Próxima actualización:** incorporar el resultado real del último fine-tuning, la evaluación independiente del modelo seleccionado y las pruebas de integración. Mantener las evidencias libres de credenciales e imágenes privadas.
 
 ### Registro de EDA: conteo por clase tras limpieza
 
