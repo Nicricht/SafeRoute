@@ -7,6 +7,7 @@ Fallback: python app/app.py --share
 import argparse
 import secrets
 import time
+import threading
 import urllib.request
 from pathlib import Path
 
@@ -157,26 +158,65 @@ def main():
         detector.close()
         return
 
-    def process(image,state):
+    # Keep only numerical session state in RAM, never frame data.
+    # Controls bypass the long-lived streaming queue, with short atomic updates.
+    sessions = {}
+    state_lock = threading.Lock()
+
+    def session_key(request):
+        if not request or not request.session_hash:
+            raise ValueError("Missing session identifier")
+        return request.session_hash
+
+    def get_state(key):
+        now = time.monotonic()
+        for old in list(sessions):
+            if now - sessions[old][0] > 600:
+                del sessions[old]
+        if key not in sessions and len(sessions) >= 32:
+            del sessions[min(sessions, key=lambda k: sessions[k][0])]
+        state = sessions.get(key, (now, new_state()))[1]
+        sessions[key] = (now, state)
+        return state
+
+    def calibrate_now(request: gr.Request):
+        with state_lock:
+            key = session_key(request)
+            state, message = calibrate(get_state(key))
+            sessions[key] = (time.monotonic(), state)
+        return message
+
+    def reset_now(request: gr.Request):
+        with state_lock:
+            sessions[session_key(request)] = (time.monotonic(), new_state())
+        return "Referencia eliminada"
+
+    def process(image, request: gr.Request):
+        key = session_key(request)
         if image is None:
-            return "INDETERMINADO · Sin imagen","Esperando cámara","Sin imagen",{},new_state()
+            with state_lock:
+                sessions[key] = (time.monotonic(), new_state())
+            return "INDETERMINADO · Sin imagen","Esperando cámara","Sin imagen",{}
         started = time.monotonic()
         try:
             obs = observe(mp,detector,image)
-            status, detail, state = assess(obs,state,time.monotonic())
+            with state_lock:
+                status, detail, state = assess(obs,get_state(key),time.monotonic())
+                sessions[key] = (time.monotonic(),state)
         except Exception as error:
             print("FACE ERROR:",type(error).__name__,flush=True)
-            status,detail,state = "INDETERMINADO · MediaPipe no disponible","Usa el respaldo CNN si persiste",new_state()
+            with state_lock:
+                sessions[key] = (time.monotonic(),new_state())
+            status,detail = "INDETERMINADO · MediaPipe no disponible","Usa el respaldo CNN si persiste"
         cnn, scores, _ = classify(model,image)
         detail += f"\nProcesamiento total: {(time.monotonic()-started)*1000:.0f} ms"
-        return status,detail,cnn,scores,state
+        return status,detail,cnn,scores
 
     with gr.Blocks(title="SafeRoute · Prototipo híbrido") as demo:
         gr.Markdown("# SafeRoute | Monitor visual experimental\n"
                     "Demostración controlada. CNN evaluada: 65,17% accuracy, F1 macro 62,58%. "
                     "Las señales faciales son independientes y aún no validadas como detector de distracciones. "
                     "No usar durante la conducción real. No introducir video sin consentimiento.")
-        state = gr.State(new_state)
         with gr.Row():
             with gr.Column(scale=2):
                 camera = gr.Image(sources=["webcam"],streaming=True,type="numpy",label="Cámara física u OBS")
@@ -189,13 +229,13 @@ def main():
             with gr.Column(scale=2):
                 status = gr.Textbox(label="Señales faciales y estado experimental",interactive=False)
                 detail = gr.Textbox(label="Mediciones observadas",lines=4,interactive=False)
-                cnn = gr.Textbox(label="CNN: predicción tentativa (no activa alertas)",interactive=False)
-                scores = gr.Label(num_top_classes=3,label="Puntuaciones de las 10 clases")
-        camera.stream(process,[camera,state],[status,detail,cnn,scores,state],
-                      time_limit=120,stream_every=0.5,concurrency_limit=1,concurrency_id="camera_state")
-        calibrate_btn.click(calibrate,state,[state,calibration],queue=True,
-                            concurrency_id="camera_state",concurrency_limit=1)
-        reset_btn.click(lambda:(new_state(),"Referencia eliminada"),None,[state,calibration],queue=True,concurrency_id="camera_state",concurrency_limit=1)
+                with gr.Accordion("Detalles técnicos de la CNN (no activa avisos)",open=False):
+                    cnn = gr.Textbox(label="CNN: predicción tentativa",interactive=False)
+                    scores = gr.Label(num_top_classes=3,label="Puntuaciones de las 10 clases")
+        camera.stream(process,[camera],[status,detail,cnn,scores],
+                      time_limit=120,stream_every=0.5,concurrency_limit=1)
+        calibrate_btn.click(calibrate_now,None,calibration,queue=False,show_progress="hidden")
+        reset_btn.click(reset_now,None,calibration,queue=False,show_progress="hidden")
     if args.share:
         password = secrets.token_urlsafe(16)
         print("Usuario: demo | Clave temporal:",password,flush=True)
