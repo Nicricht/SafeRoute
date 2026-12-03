@@ -1,0 +1,189 @@
+{
+  "source": "Salida AWS compartida por usuario",
+  "model_sha256": "5ac3fd36d055e31621dbdc251bbca584b7612f968e447c7fee1af9c1572bf837",
+  "partition": "Drive&Act split_0.train only",
+  "samples": 24,
+  "strictly_comparable_samples": 6,
+  "provisional_agreements": 2,
+  "prediction_counts": {
+    "c9": 4,
+    "c5": 1,
+    "c8": 7,
+    "c6": 6,
+    "c0": 1,
+    "c3": 1,
+    "c7": 3,
+    "c4": 1
+  },
+  "records": [
+    {
+      "participant": "vp3",
+      "annotation": "using_multimedia_display",
+      "prediction": "c9",
+      "score_percent_rounded": 35.2,
+      "provisional_agreement": null
+    },
+    {
+      "participant": "vp3",
+      "annotation": "sitting_still",
+      "prediction": "c9",
+      "score_percent_rounded": 71.7,
+      "provisional_agreement": null
+    },
+    {
+      "participant": "vp3",
+      "annotation": "fetching_an_object",
+      "prediction": "c5",
+      "score_percent_rounded": 37,
+      "provisional_agreement": null
+    },
+    {
+      "participant": "vp3",
+      "annotation": "looking_or_moving_around (e.g. searching)",
+      "prediction": "c9",
+      "score_percent_rounded": 65.2,
+      "provisional_agreement": null
+    },
+    {
+      "participant": "vp3",
+      "annotation": "interacting_with_phone",
+      "prediction": "c9",
+      "score_percent_rounded": 67.3,
+      "provisional_agreement": null
+    },
+    {
+      "participant": "vp3",
+      "annotation": "talking_on_phone",
+      "prediction": "c8",
+      "score_percent_rounded": 38.4,
+      "provisional_agreement": false
+    },
+    {
+      "participant": "vp3",
+      "annotation": "eating",
+      "prediction": "c6",
+      "score_percent_rounded": 85.3,
+      "provisional_agreement": null
+    },
+    {
+      "participant": "vp3",
+      "annotation": "drinking",
+      "prediction": "c8",
+      "score_percent_rounded": 67.8,
+      "provisional_agreement": false
+    },
+    {
+      "participant": "vp1",
+      "annotation": "using_multimedia_display",
+      "prediction": "c0",
+      "score_percent_rounded": 36.6,
+      "provisional_agreement": null
+    },
+    {
+      "participant": "vp1",
+      "annotation": "sitting_still",
+      "prediction": "c8",
+      "score_percent_rounded": 59.4,
+      "provisional_agreement": null
+    },
+    {
+      "participant": "vp1",
+      "annotation": "fetching_an_object",
+      "prediction": "c3",
+      "score_percent_rounded": 57.2,
+      "provisional_agreement": null
+    },
+    {
+      "participant": "vp1",
+      "annotation": "interacting_with_phone",
+      "prediction": "c8",
+      "score_percent_rounded": 88.4,
+      "provisional_agreement": null
+    },
+    {
+      "participant": "vp1",
+      "annotation": "drinking",
+      "prediction": "c8",
+      "score_percent_rounded": 91.9,
+      "provisional_agreement": false
+    },
+    {
+      "participant": "vp1",
+      "annotation": "looking_or_moving_around (e.g. searching)",
+      "prediction": "c7",
+      "score_percent_rounded": 30.7,
+      "provisional_agreement": null
+    },
+    {
+      "participant": "vp1",
+      "annotation": "eating",
+      "prediction": "c8",
+      "score_percent_rounded": 49.8,
+      "provisional_agreement": null
+    },
+    {
+      "participant": "vp1",
+      "annotation": "talking_on_phone",
+      "prediction": "c4",
+      "score_percent_rounded": 30,
+      "provisional_agreement": true
+    },
+    {
+      "participant": "vp7",
+      "annotation": "using_multimedia_display",
+      "prediction": "c6",
+      "score_percent_rounded": 70,
+      "provisional_agreement": null
+    },
+    {
+      "participant": "vp7",
+      "annotation": "sitting_still",
+      "prediction": "c6",
+      "score_percent_rounded": 92.2,
+      "provisional_agreement": null
+    },
+    {
+      "participant": "vp7",
+      "annotation": "fetching_an_object",
+      "prediction": "c7",
+      "score_percent_rounded": 86.2,
+      "provisional_agreement": null
+    },
+    {
+      "participant": "vp7",
+      "annotation": "eating",
+      "prediction": "c8",
+      "score_percent_rounded": 46.1,
+      "provisional_agreement": null
+    },
+    {
+      "participant": "vp7",
+      "annotation": "drinking",
+      "prediction": "c6",
+      "score_percent_rounded": 88.5,
+      "provisional_agreement": true
+    },
+    {
+      "participant": "vp7",
+      "annotation": "interacting_with_phone",
+      "prediction": "c6",
+      "score_percent_rounded": 56.1,
+      "provisional_agreement": null
+    },
+    {
+      "participant": "vp7",
+      "annotation": "talking_on_phone",
+      "prediction": "c6",
+      "score_percent_rounded": 54.6,
+      "provisional_agreement": false
+    },
+    {
+      "participant": "vp7",
+      "annotation": "looking_or_moving_around (e.g. searching)",
+      "prediction": "c7",
+      "score_percent_rounded": 71.3,
+      "provisional_agreement": null
+    }
+  ],
+  "limitations": "Exploratory training-only sample. Visual and temporal alignment not verified; not external accuracy or generalization estimate. No model modification. No images exported."
+}
