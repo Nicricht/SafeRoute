@@ -24,6 +24,8 @@ STREAM_INTERVAL_S = 0.25
 EYE_ALERT_S = 1.0
 HEAD_GAZE_ALERT_S = 1.5
 MIN_ALERT_SAMPLES = 3
+SETUP_SECONDS = 4.0
+SETUP_TIMEOUT = 18.0
 
 
 def load_face():
@@ -140,7 +142,7 @@ def observe(mp, detector, image):
 
 def new_state():
     return {"reference": None, "eye_reference": None, "iris_reference": None, "latest": None, "time": None, "signal": None,
-            "since": None, "frames": 0, "calibration_samples": [], "sample_number": 0}
+            "since": None, "frames": 0, "calibration_samples": [], "sample_number": 0, "setup_started": None}
 
 
 def angle_between(a,b):
@@ -181,6 +183,31 @@ def calibrate(state, now=None):
     state.update(reference=last["rotation"], eye_reference=median.tolist(),
                  iris_reference=iris_median.tolist(),signal=None, since=None, frames=0)
     return state, f"Referencia facial y ocular registrada ({len(samples)} muestras)."
+
+
+def start_setup(now):
+    # Explicit user confirmation: never learn an arbitrary pose automatically.
+    state = new_state()
+    state["setup_started"] = now
+    return state
+
+
+def guided_setup(state, now):
+    started = state.get("setup_started")
+    if started is None:
+        return state, None, None
+    if now - started >= SETUP_TIMEOUT:
+        state["setup_started"] = None
+        return state, "INDETERMINADO · Configuración no completada", "No se obtuvo una referencia estable. Mejora la luz, coloca la cámara más frontal y pulsa Preparar cámara."
+    samples = state.get("calibration_samples", [])
+    if now - started >= SETUP_SECONDS:
+        candidate, message = calibrate(state, now=now)
+        if candidate.get("reference") is not None:
+            candidate["setup_started"] = None
+            return candidate, "INDETERMINADO · Configuración lista", "Cámara lista. Monitoreo activo en el siguiente fotograma."
+        return state, "INDETERMINADO · Configurando cámara", message
+    elapsed = min(4, int(now - started))
+    return state, "INDETERMINADO · Configurando cámara", f"Mira hacia la vía frontal, ojos abiertos ({elapsed}/4 s; {len(samples)} muestras)."
 
 
 def assess(obs, state, now):
@@ -304,6 +331,21 @@ def self_test(mp, detector, model):
                       "iris_reference": [[0.0, 0.0], [0.0, 0.0]]}
         _, _, calibrated = assess(obs_case, calibrated, 30)
         assert assess(obs_case, calibrated, 30 + limit)[0].startswith("Observando")
+    # Guided setup must wait for explicit consent, never learn a missing face,
+    # and remain uncalibrated until the four-second setup interval has passed.
+    setup = start_setup(40)
+    for i in range(17):
+        t = 40 + i * 0.25
+        _, _, setup = assess(neutral, setup, t)
+        setup, setup_status, _ = guided_setup(setup, t)
+        if i < 16:
+            assert setup["reference"] is None and "Configurando" in setup_status
+    assert setup["reference"] is not None and setup["setup_started"] is None
+    failed = start_setup(50)
+    _, _, failed = assess({"faces":0}, failed, 68)
+    failed, failed_status, _ = guided_setup(failed, 68)
+    assert failed["reference"] is None and "no completada" in failed_status
+    print("GUIDED CAMERA SETUP PASSED (synthetic only)", flush=True)
     print("DMS EARLY WARNING TIMING PASSED (synthetic only)", flush=True)
     print("DMS SIGNAL RULES PASSED (synthetic iris, head, closure, recovery)",flush=True)
     probe, _ = next(batches(read_split("val").iloc[:1], 1))
@@ -360,7 +402,7 @@ UI_CSS = """
 #sr-camera label, #sr-camera .label-wrap {background:#142033 !important;color:#eaf0f7 !important;}
 #sr-camera label span, #sr-camera .label-wrap span {color:#eaf0f7 !important;}
 #sr-help p {font-size: 14px; color: #c5d0df;}
-@media (max-width: 600px) {#sr-shell {padding: 12px 0;} .sr-state {min-height: 180px;}}
+@media (max-width: 600px) {#sr-shell {padding: 12px 0;} #sr-status-column {order:-1;} #sr-status .sr-state {min-height: 175px !important; padding:16px !important; gap:8px !important;} #sr-status svg {width:44px !important;height:44px !important;} }
 """
 
 
@@ -391,8 +433,16 @@ def status_panel(status):
             title, message, glyph = "Señal facial", "Revisa la postura.", "warn"
     elif status.startswith("Sin señal"):
         kind, title, message, glyph = "ok", "Sin señales persistentes", "No se confirma que estés atento.", "check"
+    elif "Configurando cámara" in status:
+        kind, title, message, glyph = "idle", "Preparando cámara", "Mantén la mirada hacia el frente con los ojos abiertos.", "camera"
+    elif "Configuración lista" in status:
+        kind, title, message, glyph = "idle", "Cámara preparada", "Iniciando monitoreo.", "check"
+    elif "Configuración no completada" in status:
+        kind, title, message, glyph = "idle", "No se pudo preparar la cámara", "Mejora la iluminación y vuelve a intentar.", "camera"
+    elif "Conexión interrumpida" in status:
+        kind, title, message, glyph = "idle", "Sin video reciente", "Comprueba la conexión o reinicia la cámara.", "camera"
     elif "Calibra" in status:
-        kind, title, message, glyph = "idle", "Calibra tu postura", "Mira al frente y pulsa Configurar cámara.", "camera"
+        kind, title, message, glyph = "idle", "Calibra tu postura", "Mira hacia la vía y pulsa Preparar cámara.", "camera"
     elif "Rostro no visible" in status:
         kind, title, message, glyph = "idle", "Rostro no detectado", "Ajusta la cámara o la iluminación.", "camera"
     elif "Varios rostros" in status:
@@ -488,33 +538,42 @@ def main():
     def calibrate_now(request: gr.Request):
         with state_lock:
             key = session_key(request)
-            state, message = calibrate(get_state(key))
-            sessions[key] = (time.monotonic(), state)
-        return "Calibración lista" if message.startswith("Referencia facial y ocular registrada") else message
+            now = time.monotonic()
+            state = get_state(key)
+            if state.get("time") is None or now - state["time"] > 3:
+                return "Primero activa la cámara y espera a que llegue el video.", status_panel("INDETERMINADO · Sin imagen")
+            sessions[key] = (now, start_setup(now))
+        return "Preparando: mantén la mirada hacia la vía durante 4 segundos.", status_panel("INDETERMINADO · Configurando cámara")
 
     def reset_now(request: gr.Request):
         with state_lock:
             sessions[session_key(request)] = (time.monotonic(), new_state())
-        return "Calibra nuevamente", status_panel("INDETERMINADO · Calibra la postura inicial")
+        return "Pulsa Preparar cámara cuando estés listo.", status_panel("INDETERMINADO · Calibra la postura inicial")
 
     def process(image, cnn_enabled, request: gr.Request):
         key = session_key(request)
         if image is None:
             with state_lock:
                 sessions[key] = (time.monotonic(), new_state())
-            return status_panel("INDETERMINADO · Sin imagen"),"Esperando cámara","Sin imagen",{}
+            return status_panel("INDETERMINADO · Sin imagen"),"Esperando cámara","Sin imagen",{},"Primero activa la cámara."
         started = time.monotonic()
+        setup_message = gr.skip()
         try:
             with inference_lock:
                 obs = observe(mp,detector,image)
             with state_lock:
-                status, detail, state = assess(obs,get_state(key),time.monotonic())
-                sessions[key] = (time.monotonic(),state)
+                now = time.monotonic()
+                status, detail, state = assess(obs,get_state(key),now)
+                state, setup_status, message = guided_setup(state, now)
+                if setup_status is not None:
+                    status, setup_message = setup_status, message
+                sessions[key] = (now,state)
         except Exception as error:
             print("FACE ERROR:",type(error).__name__,flush=True)
             with state_lock:
                 sessions[key] = (time.monotonic(),new_state())
-            status,detail = "INDETERMINADO · MediaPipe no disponible","Usa el respaldo CNN si persiste"
+            status,detail = "INDETERMINADO · MediaPipe no disponible","Reinicia la cámara si persiste"
+            setup_message = "No se pudo analizar el rostro."
         face_ms = (time.monotonic()-started)*1000
         # The independent CNN is not required to produce facial warnings.
         # Keep it optional so it cannot slow the default monitoring path.
@@ -528,7 +587,7 @@ def main():
         else:
             cnn, scores = "CNN pausada para priorizar avisos faciales", {}
         detail += f"\nProcesamiento facial: {face_ms:.0f} ms | Total servidor: {(time.monotonic()-started)*1000:.0f} ms"
-        return status_panel(status),status+"\n"+detail,cnn,scores
+        return status_panel(status),status+"\n"+detail,cnn,scores,setup_message
 
     def watchdog(request: gr.Request):
         # Do not leave an old green/red card visible when streaming stops.
@@ -536,8 +595,38 @@ def main():
             entry = sessions.get(session_key(request))
             last = entry[1].get("time") if entry else None
             if last is not None and time.monotonic() - last <= 3:
-                return gr.skip(), gr.skip(), gr.skip(), gr.skip()
-        return status_panel("INDETERMINADO · Sin fotogramas"), "Sin fotogramas recientes", "Sin imagen", {}
+                return gr.skip(), gr.skip(), gr.skip(), gr.skip(), gr.skip()
+            if entry and entry[1].get("setup_started") is not None and time.monotonic() - entry[1]["setup_started"] < SETUP_TIMEOUT:
+                return status_panel("INDETERMINADO · Conexión interrumpida"), "Sin fotogramas recientes", "Sin imagen", {}, "Esperando video. Comprueba la conexión."
+            if entry and (last is not None or entry[1].get("setup_started") is not None):
+                sessions[session_key(request)] = (time.monotonic(), new_state())
+                return status_panel("INDETERMINADO · Conexión interrumpida"), "Sin fotogramas recientes", "Sin imagen", {}, "Reconecta la cámara y vuelve a prepararla."
+        return gr.skip(), gr.skip(), gr.skip(), gr.skip(), gr.skip()
+
+    def snapshot_test(image):
+        # A still image cannot establish persistence or trigger a DMS warning.
+        if image is None:
+            return "Selecciona o toma una foto para probar la conexión."
+        try:
+            with inference_lock:
+                obs = observe(mp, detector, image)
+            if obs.get("faces") == 1 and obs.get("valid"):
+                return "Foto recibida. Se detectó un rostro. El análisis en vivo requiere activar la cámara."
+            return "Foto recibida, pero no se pudo medir un único rostro. Mejora la luz o el encuadre."
+        except Exception as error:
+            print("SNAPSHOT ERROR:", type(error).__name__, flush=True)
+            return "Foto recibida, pero el análisis facial no está disponible."
+
+    # Prefer the selfie camera on phones and a moderate capture resolution.
+    # Ideal constraints do not require a specific camera or exact resolution.
+    constraints = {"facingMode": {"ideal": "user"}, "width": {"ideal": 640},
+                   "height": {"ideal": 480}, "frameRate": {"ideal": 15}}
+    camera_options = {}
+    image_parameters = inspect.signature(gr.Image.__init__).parameters
+    if "webcam_options" in image_parameters and hasattr(gr, "WebcamOptions"):
+        camera_options["webcam_options"] = gr.WebcamOptions(constraints=constraints)
+    elif "webcam_constraints" in image_parameters:
+        camera_options["webcam_constraints"] = constraints
 
     # Gradio 5 puts CSS in Blocks; Gradio 6 puts it in launch.
     blocks_options = {}
@@ -550,18 +639,18 @@ def main():
         with gr.Column(elem_id="sr-shell"):
             gr.HTML('<header id="sr-brand"><h1>Safe<span>Route</span></h1>'
                     '<p>Asistente experimental de seguridad vial</p></header>')
-            with gr.Row(equal_height=False):
-                with gr.Column(scale=3, min_width=290):
+            with gr.Row(equal_height=False, elem_id="sr-monitor-row"):
+                with gr.Column(scale=3, min_width=290, elem_id="sr-camera-column"):
                     camera = gr.Image(sources=["webcam"], streaming=True, type="numpy",
-                                      label="Cámara del conductor", elem_id="sr-camera")
-                    gr.Markdown("Activa la cámara. Mira hacia donde estaría la carretera durante 4 segundos, con los ojos abiertos, y pulsa **Configurar cámara**. Repite al cambiar de cámara o persona.",
+                                      label="Cámara del conductor", elem_id="sr-camera", **camera_options)
+                    gr.Markdown("1. Activa la cámara. 2. Pulsa **Preparar cámara** y mira hacia la vía durante 4 segundos. Repite al cambiar de cámara o persona.",
                                 elem_id="sr-help")
                     with gr.Row():
-                        calibrate_btn = gr.Button("Configurar cámara", variant="primary")
+                        calibrate_btn = gr.Button("Preparar cámara", variant="primary")
                         reset_btn = gr.Button("Reiniciar")
-                    calibration = gr.Textbox(value="Pendiente de calibración", label="Preparación",
+                    calibration = gr.Textbox(value="Activa la cámara para empezar", label="Preparación",
                                              interactive=False, elem_id="sr-calibration")
-                with gr.Column(scale=2, min_width=280):
+                with gr.Column(scale=2, min_width=280, elem_id="sr-status-column"):
                     status = gr.HTML(value=status_panel("INDETERMINADO · Esperando cámara"), elem_id="sr-status")
                     with gr.Accordion("Detalles del sistema", open=False, elem_id="sr-technical"):
                         detail = gr.Textbox(label="Mediciones faciales", lines=5, interactive=False)
@@ -570,14 +659,20 @@ def main():
                         cnn_enabled = gr.Checkbox(label="Activar clasificación CNN (puede aumentar la latencia)", value=False)
                         cnn = gr.Textbox(label="Predicción tentativa", interactive=False)
                         scores = gr.Label(num_top_classes=3, label="Puntuaciones del modelo")
+            with gr.Accordion("¿No funciona la cámara? Prueba con una foto", open=False):
+                gr.Markdown("Toma o carga una foto autorizada. Esta prueba verifica recepción y detección facial; no genera alertas.")
+                snapshot = gr.Image(sources=["upload", "webcam"], streaming=False, type="numpy", label="Foto de prueba", **camera_options)
+                snapshot_btn = gr.Button("Comprobar foto")
+                snapshot_result = gr.Textbox(label="Resultado de conexión", interactive=False)
             gr.HTML('<footer id="sr-footer">Demostración experimental · No usar durante la conducción real. '
                     'Utiliza únicamente imágenes con consentimiento.</footer>')
-        camera.stream(process, [camera, cnn_enabled], [status, detail, cnn, scores],
+        camera.stream(process, [camera, cnn_enabled], [status, detail, cnn, scores, calibration],
                       time_limit=120, stream_every=STREAM_INTERVAL_S, concurrency_limit=2, show_progress="hidden")
-        calibrate_btn.click(calibrate_now, None, calibration, queue=False, show_progress="hidden")
+        calibrate_btn.click(calibrate_now, None, [calibration, status], queue=False, show_progress="hidden")
+        snapshot_btn.click(snapshot_test, snapshot, snapshot_result, queue=False, show_progress="hidden")
         reset_btn.click(reset_now, None, [calibration, status], queue=False, show_progress="hidden")
         timer = gr.Timer(1.0)
-        timer.tick(watchdog, None, [status, detail, cnn, scores], queue=False, show_progress="hidden")
+        timer.tick(watchdog, None, [status, detail, cnn, scores, calibration], queue=False, show_progress="hidden")
     if args.share:
         demo.launch(share=True, auth=demo_auth(), **launch_options)
     else:
