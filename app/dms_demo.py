@@ -491,7 +491,7 @@ def status_panel(status):
     elif "Varios rostros" in status:
         kind, title, message, glyph = "idle", "Más de un rostro", "Solo una persona frente a la cámara.", "camera"
     elif "Mirada no estimable" in status:
-        kind, title, message, glyph = "idle", "Mirada no detectable", "Mira al frente y mejora la luz.", "eye"
+        kind, title, message, glyph = "idle", "Monitoreo parcial", "Seguimiento de cabeza activo.", "head"
     elif any(x in status for x in ("Sin imagen", "Esperando cámara", "Sin fotogramas")):
         kind, title, message, glyph = "idle", "Inicia la cámara", "Activa la cámara para comenzar.", "camera"
     else:
@@ -531,7 +531,7 @@ def ui_self_test():
         ("Observando señal · Desplazamiento ocular estimado", "sr-watch", "Cambio de mirada estimado", "#ffd166"),
         ("INDETERMINADO · Rostro no visible", "sr-idle", "Rostro no detectado", "#94a3b8"),
         ("INDETERMINADO · Calibra la postura inicial", "sr-idle", "Calibra tu postura", "#94a3b8"),
-        ("INDETERMINADO · Mirada no estimable con esta imagen", "sr-idle", "Mirada no detectable", "#94a3b8"),
+        ("INDETERMINADO · Mirada no estimable con esta imagen", "sr-idle", "Monitoreo parcial", "#94a3b8"),
         ("INDETERMINADO · Sin imagen", "sr-idle", "Inicia la cámara", "#94a3b8"),
         ("INDETERMINADO · MediaPipe no disponible", "sr-idle", "No podemos evaluar", "#94a3b8"),
     ]
