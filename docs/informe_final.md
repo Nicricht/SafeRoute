@@ -10,10 +10,16 @@
 ## 1. Introducción
 
 ### 1.1. Antecedentes
-La distracción al volante es un problema de seguridad vial que también afecta al transporte profesional de carga y pasajeros. Las actividades que apartan la atención de la conducción, como manipular un teléfono o los controles de la cabina, motivaron nuestro proyecto. SafeRoute estudia si un modelo de visión por computadora puede reconocer comportamientos potencialmente distractores a partir de imágenes de una cámara.
+Elegimos trabajar con la distracción al volante porque es un problema que puede afectar tanto a quienes conducen vehículos particulares como a los conductores de transporte de carga y pasajeros. Por ejemplo, cuando una persona utiliza su teléfono mientras conduce, parte de su atención deja de estar en el camino.
+
+A partir de este problema nos preguntamos si podríamos utilizar una cámara y un modelo de inteligencia artificial para reconocer algunas de estas conductas. Para hacerlo usamos visión por computadora, que consiste en procesar imágenes mediante un programa para obtener información sobre lo que aparece en ellas. En nuestro caso, nos interesa reconocer el comportamiento del conductor.
 
 ### 1.2. Motivación y objetivo
-Buscamos desarrollar y evaluar un prototipo de asistencia preventiva que clasifique diez comportamientos del conductor. La pregunta de diseño es cómo detectar posibles distracciones con una cámara sin saturar al conductor con alertas. El proyecto corresponde al caso PJ1 del curso. El plan de acción fijó una meta superior al 85% de accuracy y F1 general en datos no vistos; es un objetivo, no un resultado alcanzado. El modelo no diagnostica fatiga ni certifica una conducción segura.
+Nuestro objetivo es desarrollar un prototipo que pueda clasificar diez comportamientos del conductor y que sirva como base para generar alertas preventivas. Este problema corresponde al caso PJ1, conductor distraído, de Samsung Innovation Campus.
+
+En el plan de acción nos propusimos superar el 85 % de accuracy y F1 en datos que el modelo no haya visto. Accuracy es la proporción de predicciones correctas y F1 combina dos medidas, precision y recall, que explicamos en la sección de modelado. Esta cifra es una meta que todavía no hemos alcanzado ni comprobado en el conjunto de prueba.
+
+No buscamos afirmar que una persona conduce de manera segura solo porque el modelo reconoce una postura normal. Tampoco podemos diagnosticar somnolencia con las etiquetas que tenemos. Nuestro alcance es una prueba de concepto académica.
 
 ### 1.3. Integrantes y asignación de roles
 | Integrante | Rol y aporte verificable |
@@ -25,12 +31,22 @@ Buscamos desarrollar y evaluar un prototipo de asistencia preventiva que clasifi
 El plan de acción identifica a los tres integrantes, pero no detalla sus responsabilidades individuales. No se asignan aportes sin confirmación.
 
 ### 1.4. Cronograma e hitos
-El tablero [Trello SafeRoute](https://trello.com/b/YIgCoG9o/saferoute-capstone-sic-2026) contiene 30 hitos maestros, tareas técnicas y una ruta crítica para la presentación del 3 de diciembre a las 18:00. Al inicio de esta fase se habían completado formalmente SR-01 a SR-04 (auditoría del repositorio, infraestructura, dependencias y prueba de webcam). La prueba básica de OBS está confirmada, pero quedan el respaldo MP4 y la comprobación de orientación y recorte del conductor. La falta de un modelo recuperable en AWS llevó a priorizar un entrenamiento reproducible. La [ruta crítica](https://trello.com/c/pImPdnIk) conserva los hitos originales y establece objetivos de tiempo, no entregas consumadas.
+Para organizar el trabajo utilizamos [Trello](https://trello.com/b/YIgCoG9o/saferoute-capstone-sic-2026). Dividimos el proyecto en 30 hitos principales y tareas más pequeñas, para identificar qué debemos hacer primero y qué depende de otras tareas. Por ejemplo, necesitamos comprobar que el dataset está correcto antes de entrenar.
+
+Completamos la revisión del repositorio, la preparación de AWS, la instalación de las bibliotecas y la prueba de la webcam (SR-01 a SR-04). También comprobamos el funcionamiento básico de OBS, aunque todavía falta probar el respaldo MP4 y revisar la orientación y el recorte de la imagen.
+
+Al buscar el modelo anterior en AWS no encontramos sus archivos. Por eso decidimos entrenar una nueva versión. Ya completamos la validación del dataset y obtuvimos un primer modelo guardado y recargado correctamente. Ahora estamos trabajando en mejorar su capacidad de generalización.
+
+Como la presentación es el 3 de diciembre a las 18:00, organizamos una [ruta crítica](https://trello.com/c/pImPdnIk) con las tareas indispensables y sus horarios objetivo. Esto nos permite adaptar la planificación sin dar por terminadas tareas que aún no tienen evidencia.
 
 ## 2. Ejecución del proyecto
 
 ### 2.1. Obtención de datos
-Se seleccionó [State Farm Distracted Driver Detection](https://www.kaggle.com/competitions/state-farm-distracted-driver-detection/data), dataset de imágenes etiquetadas. El plan indica aproximadamente 22.424 imágenes de entrenamiento originales. El inventario de AWS encontró 22.423 archivos JPG en data/, 566 MiB aproximados según du -sh y tres CSV de particiones (train, val, test). Aún no se confirma que todos los archivos correspondan a filas válidas. Se comprobará la diferencia respecto del total original mediante la auditoría.
+Utilizamos el dataset [State Farm Distracted Driver Detection](https://www.kaggle.com/competitions/state-farm-distracted-driver-detection/data), disponible en Kaggle. Un dataset es un conjunto de datos organizado para trabajar con un problema. En este caso tenemos fotografías de conductores y etiquetas que indican el comportamiento que aparece en cada imagen.
+
+El problema corresponde al aprendizaje supervisado porque disponemos de las respuestas correctas (las etiquetas) para que el modelo aprenda a clasificar. Nuestra variable objetivo es la clase de comportamiento, no un número continuo. Por eso hablamos de clasificación multiclase y no de regresión.
+
+El plan de acción indicaba aproximadamente 22.424 imágenes originales etiquetadas. Al revisar nuestro servidor encontramos 22.423 JPG en la carpeta general data/ (566M según el comando du -sh). Después de validar las rutas y limpiar los CSV, confirmamos que contamos con 17.462 imágenes etiquetadas únicas repartidas entre entrenamiento, validación y prueba. Las otras 4.961 del inventario general no se incorporaron automáticamente, porque no comprobamos que tuvieran etiquetas de conductor.
 
 | Clase | Comportamiento |
 |---|---|
@@ -45,22 +61,50 @@ Se seleccionó [State Farm Distracted Driver Detection](https://www.kaggle.com/c
 | c8 | Arreglarse el pelo o maquillarse |
 | c9 | Hablar con un acompañante |
 
-La clase es la variable objetivo. No se mezclan las etiquetas con diagnósticos de somnolencia o dirección exacta de la mirada. Se revisarán condiciones de licencia y autorización de uso antes de distribuir imágenes.
+Las etiquetas permiten reconocer estas actividades, pero no indican con precisión hacia dónde mira el conductor ni si está experimentando fatiga. Antes de distribuir imágenes debemos comprobar sus condiciones de licencia y autorización.
 
 ### 2.2. Metodología de entrenamiento
-Seguimos CRISP-DM y Design Thinking, como propone el plan de acción y la guía SIC. Proponemos iniciar con MobileNetV2 preentrenada en ImageNet, congelar su extractor convolucional y entrenar una cabeza de clasificación de diez clases con las imágenes de entrenamiento. La extracción de características una sola vez reduce el costo de repetir convoluciones durante cada época. Los parámetros, tamaños de muestra, semilla, tiempo y resultados efectivos se registrarán tras ejecutar el entrenamiento. Validación sirve para seleccionar configuraciones; prueba se reserva para evaluar el modelo seleccionado. Se considerará una línea base adicional y fine-tuning solo si el tiempo y los resultados de validación lo permiten.
+Para desarrollar el proyecto seguimos CRISP-DM y Design Thinking, dos enfoques que estudiamos en Samsung Innovation Campus y que nos ayudan a organizar el problema antes de elegir una tecnología.
 
-La primera versión se diseñará para 224 × 224 píxeles RGB y preprocesamiento compatible con MobileNetV2. Se evitará el espejo horizontal indiscriminado porque cambia las etiquetas laterales. El aumento de datos no crea perspectivas frontales reales a partir de imágenes laterales.
+**Design Thinking:** es una metodología que pone las necesidades de las personas en el centro de la solución. En nuestro proyecto nos ayuda a pensar en el conductor como usuario, no solamente en el modelo de inteligencia artificial. Por ejemplo, una alerta que suena constantemente podría distraer todavía más. Por eso planteamos avisos preventivos y un prototipo que podamos probar y mejorar. No hemos realizado todavía entrevistas ni pruebas de campo con transportistas, así que no afirmamos haber validado todas las necesidades del usuario.
+
+**CRISP-DM (Cross-Industry Standard Process for Data Mining):** es una metodología que divide un proyecto de datos en seis etapas. Nos permite regresar a una etapa anterior cuando encontramos un problema. Por ejemplo, antes de entrenar detectamos que los CSV tenían filas duplicadas y volvimos a preparar los datos.
+
+| Etapa | ¿Qué significa? | ¿Cómo la aplicamos? |
+|---|---|---|
+| Comprensión del negocio | Identificar el problema y el objetivo. | Definimos la clasificación de distracciones como problema central. |
+| Comprensión de los datos | Conocer el contenido y la calidad del dataset. | Contamos imágenes, conductores, clases y revisamos sus archivos. |
+| Preparación de los datos | Corregir problemas y transformar datos para el modelo. | Eliminamos filas repetidas, comprobamos las particiones y preparamos las imágenes. |
+| Modelado | Elegir y entrenar un modelo. | Entrenamos nuestra primera versión con MobileNetV2 y transfer learning. |
+| Evaluación | Medir el desempeño con datos independientes. | Usamos validación para comparar configuraciones; la prueba final sigue pendiente. |
+| Despliegue | Hacer que el modelo pueda utilizarse. | Probamos la captura de video con Gradio en AWS; falta integrar el clasificador en directo. |
+
+**CNN y Transfer Learning.** Elegimos una red neuronal convolucional (CNN) porque permite extraer patrones visuales de una imagen, como bordes, formas y partes de objetos, mediante filtros que se aplican sobre ella. En lugar de entrenar toda la red desde cero, utilizamos MobileNetV2 con pesos preentrenados en ImageNet. Esto se conoce como aprendizaje por transferencia: aprovechamos características visuales aprendidas anteriormente y entrenamos un nuevo clasificador para nuestras diez clases.
+
+Congelamos el extractor de características, lo que significa que sus pesos no se modifican durante nuestro primer entrenamiento. Así podemos calcular las características de cada imagen una sola vez y reutilizarlas durante las épocas de entrenamiento. Una época es un recorrido completo por las muestras utilizadas para entrenar el clasificador. Esta decisión nos permite trabajar con la CPU de AWS sin depender de una tarjeta gráfica.
+
+**Preprocesamiento.** Todas las imágenes deben tener un formato compatible con el modelo. Las convertimos a RGB (tres canales de color), las redimensionamos a 224 × 224 píxeles y normalizamos sus valores desde el intervalo de 0 a 255 al intervalo de -1 a 1 dentro del modelo. De esta forma mantenemos el mismo tratamiento durante el entrenamiento y la predicción.
+
+Para mejorar el modelo estamos preparando un experimento con Data Augmentation, que consiste en generar variaciones de las imágenes de entrenamiento. No usaremos el espejo horizontal indiscriminadamente, porque cambiaría el significado de las clases derecha e izquierda. Una rotación pequeña tampoco puede transformar una fotografía lateral en una fotografía frontal real.
+
+**Separación de datos.** Utilizamos entrenamiento para ajustar los parámetros, validación para comparar modelos y prueba para evaluar el modelo seleccionado. Los conductores no se repiten entre esos grupos. Esto ayuda a evitar la fuga de datos (Data Leakage), que puede ocurrir cuando la información que debería quedar reservada para evaluar influye en el entrenamiento. La separación por persona reduce ese riesgo, aunque no garantiza por sí sola que el modelo funcione con cualquier cámara.
 
 ### 2.3. Flujo de trabajo
-1. Comprensión del problema y alcance preventivo.
-2. Inventario, análisis exploratorio y validación de rutas, clases, conductores y duplicados.
-3. Preparación de imágenes y particiones disjuntas por sujeto.
-4. Entrenamiento de un modelo mínimo reproducible.
-5. Evaluación sobre prueba independiente, con métricas por clase y matriz de confusión.
-6. Integración del modelo guardado y pruebas con entradas nuevas en Gradio.
+Nuestro trabajo parte desde los datos y termina en una aplicación que permite utilizar el modelo. Creamos scripts separados en Python para no depender de comandos largos que tendríamos que escribir nuevamente en cada sesión:
+
+1. Revisamos los datos con validate_dataset.py.
+2. Limpiamos y comprobamos las particiones con prepare_splits.py.
+3. Organizamos la carga y el preprocesamiento en dataset.py.
+4. Definimos la arquitectura en model.py y entrenamos con train.py.
+5. Preparamos improve_model.py para comparar una versión candidata usando validación.
+6. Dejamos evaluate.py listo para medir el modelo seleccionado sobre la partición de prueba.
+7. Integraremos el modelo con la cámara y probaremos el comportamiento del prototipo.
+
+Guardamos el código en GitHub, donde podemos consultar los cambios de cada versión. AWS nos permite ejecutar los procesos en un servidor remoto. Después de cada ejecución revisamos la salida y actualizamos las evidencias y la planificación.
 
 ### 2.4. Diseño del sistema
+La arquitectura que proponemos recibe imágenes desde una cámara física o desde OBS Virtual Camera. OBS nos permite utilizar un video autorizado como entrada de cámara sin tener que construir una segunda aplicación.
+
 ```mermaid
 flowchart TD
  A[Webcam física u OBS Virtual Camera] --> B[Entrada Gradio]
@@ -71,14 +115,36 @@ flowchart TD
  E --> F
  F --> G[Estado y alertas visuales]
 ```
-Este diagrama representa la arquitectura objetivo; solo la ruta de captura, transporte y respuesta básica en AWS ha sido verificada hasta ahora. MediaPipe es complementario, no sustituye el modelo que entrenamos. La ejecución se prepara en Ubuntu 24.04.5, EC2 t3.large de AWS Academy, Python en .venv, TensorFlow/Keras, OpenCV y Gradio. No se logró la conexión SSH directa desde Windows; se empleó EC2 Instance Connect y un enlace HTTPS temporal con autenticación. No registrar enlaces de sesión o contraseñas en el informe.
+
+Gradio es la biblioteca con la que construimos la interfaz de Python. Recibe los fotogramas de la cámara y los envía al servidor. MobileNetV2 será el encargado de clasificar los comportamientos. También queremos utilizar MediaPipe, una herramienta que puede localizar puntos de referencia del rostro. Esos puntos podrían ayudarnos a estimar la orientación de la cabeza y la apertura de los ojos, pero no reemplazan las diez clases ni permiten diagnosticar fatiga.
+
+Para ejecutar el sistema usamos una instancia EC2 t3.large de AWS Academy con Ubuntu 24.04.5. Instalamos TensorFlow y Keras para trabajar con la red neuronal, OpenCV para el procesamiento de imágenes y Gradio para la interfaz. Usamos un entorno virtual de Python (.venv), que nos permite mantener las bibliotecas del proyecto separadas de las del sistema operativo.
+
+La conexión directa por SSH desde Windows no funcionó, así que utilizamos EC2 Instance Connect. Para la prueba de la cámara empleamos un enlace HTTPS temporal protegido con autenticación. Hasta ahora comprobamos el transporte de fotogramas y la respuesta de AWS, además de entrenar y recargar el modelo por separado. La integración completa que muestra el diagrama sigue pendiente.
 
 ## 3. Resultados
 
 ### 3.1. Preprocesamiento de datos
-Se creó `src/validate_dataset.py`, que coteja los tres CSV con los archivos JPG, decodifica las imágenes, registra clases, duplicados y cruces de sujetos y hashes exactos. Genera `reports/dataset_audit.json`. La primera ejecución en AWS reveló duplicación de filas en cada CSV. No hubo rutas inexistentes, imágenes ilegibles ni solapamientos de sujetos, rutas o hashes exactos entre particiones. El resultado global fue VALIDATION FAILED por duplicados de ruta. Se implementó `src/prepare_splits.py` para deduplicar filas idénticas, rechazar conflictos de sujeto/partición y revalidar las copias en `reports/clean_splits/` sin modificar las originales. La corrección se ejecutó en AWS con CLEAN VALIDATION PASSED. Se eliminaron 17.462 filas idénticas (12.418 train, 2.621 val, 2.423 test). Las copias depuradas conservan las 17.462 imágenes legibles, 20 conductores disjuntos, diez clases por partición y cero duplicados, faltantes o cruces exactos. El directorio etiquetado train tiene 17.462 imágenes, todas incluidas en las particiones. No detecta todas las formas de duplicación aproximada.
+Antes de entrenar ejecutamos validate_dataset.py para verificar que las imágenes existieran, se pudieran abrir y correspondieran a las etiquetas de los CSV. Un CSV es un archivo que organiza datos en filas y columnas. Nuestros archivos contienen el conductor (subject), la clase (classname) y el nombre de la imagen (img).
+
+En la primera revisión encontramos 34.924 filas, aunque solamente correspondían a 17.462 imágenes diferentes. Cada partición tenía exactamente el doble de filas que de rutas únicas. Esto provocó el resultado VALIDATION FAILED. No encontramos imágenes ilegibles ni rutas inexistentes.
+
+Para solucionar el problema creamos prepare_splits.py. El programa elimina las filas idénticas sin borrar las imágenes ni modificar los CSV originales. También comprueba que una misma imagen no tenga asignaciones contradictorias de conductor o partición. Las copias limpias quedan guardadas en reports/clean_splits/.
+
+| Partición | Filas originales | Filas eliminadas | Imágenes únicas |
+|---|---:|---:|---:|
+| Entrenamiento | 24.836 | 12.418 | 12.418 |
+| Validación | 5.242 | 2.621 | 2.621 |
+| Prueba | 4.846 | 2.423 | 2.423 |
+| Total | 34.924 | 17.462 | 17.462 |
+
+Después de ejecutar la corrección obtuvimos CLEAN VALIDATION PASSED. El archivo reports/clean_splits/dataset_audit.json contiene la evidencia. Comprobamos que las 17.462 imágenes del directorio etiquetado estaban incluidas, que las diez clases aparecían en cada partición y que no había imágenes dañadas, duplicados exactos o conductores repetidos entre grupos.
+
+También comparamos los hashes SHA-256 de las imágenes. Un hash funciona como una huella digital del contenido de un archivo y permite detectar copias idénticas aunque tengan nombres distintos. No encontramos cruces exactos entre particiones. Esta comprobación no garantiza detectar imágenes casi idénticas si fueron modificadas.
 
 ### 3.2. Análisis exploratorio de datos (EDA)
+EDA significa Exploratory Data Analysis, o análisis exploratorio de datos. Lo realizamos para entender qué información tenemos antes de elegir o ajustar el modelo. Por ejemplo, si una clase tuviera muchas más imágenes que las otras, el clasificador podría aprender a favorecerla. Revisamos la cantidad de muestras, la distribución por clase y la separación de conductores.
+
 | Indicador | Estado al redactar |
 |---|---|
 | JPG encontrados | 22.423 |
@@ -94,23 +160,60 @@ Se creó `src/validate_dataset.py`, que coteja los tres CSV con los archivos JPG
 | Diferencia respecto del inventario general de JPG | 4.961; no se confirma que tengan etiquetas de conductor |
 | Validación tras depuración | CLEAN VALIDATION PASSED |
 
-El ángulo de cámara, iluminación, cabina y diversidad de conductores pueden afectar la generalización. El dataset no representa automáticamente todas las condiciones reales de conducción. La evaluación con webcam y video de otra perspectiva será una comprobación complementaria, no sustituto del test independiente.
+Observamos que las diez clases están razonablemente equilibradas. Aun así, solo contamos con 20 conductores en nuestro conjunto etiquetado, distribuidos en 14, 3 y 3. Por eso nos interesa la generalización, es decir, que el modelo pueda reconocer una conducta cuando aparece una persona que no vio durante el entrenamiento. También debemos considerar el cambio de dominio (Domain Shift): si el modelo aprende con cámaras laterales y luego recibe una imagen frontal, la distribución de sus entradas cambia. Las pruebas con webcam y video nos ayudarán a estudiar este problema, pero no reemplazarán el conjunto de prueba independiente.
 
 ### 3.3. Modelado
-No se encontraron archivos .keras ni .h5 al buscar en ~/SafeRoute excluyendo .venv. Se mantiene separado cualquier resultado histórico del repositorio: no demuestra el rendimiento de un modelo nuevo ni la disponibilidad de sus pesos. Se entrenará un modelo propio y se guardará junto con su mapa de clases. Se implementaron dataset.py, model.py, train.py y evaluate.py. Configuración inicial: 400 imágenes por clase (4.000), validación completa de 2.621 imágenes, MobileNetV2 ImageNet congelada con pooling promedio, normalización integrada [-1,1], cabeza Dense de 128 y softmax de 10 clases, Adam 0.001, hasta 30 épocas, early stopping sobre val_loss y semilla 42. Se extraerán características una vez por imagen. El modelo completo .keras y su metadato incluyen hash y configuración; se comprobará recarga. Test de 2.423 imágenes reservado para el modelo seleccionado. El entrenamiento base se ejecutó correctamente en AWS (TensorFlow 2.22.0, commit 85cbdd73160e56b9712cd73efbdad753fe09e864). Duró 380,52 s; early stopping finalizó tras 7 épocas y restauró la época 2 (val_loss 1,33198, val_accuracy 52,88%). La última época alcanzó 96,07% de accuracy de entrenamiento frente a 45,06% de validación, lo que evidencia sobreajuste. Se guardó y recargó el modelo completo con salida válida de diez clases, SHA256 fb4072f445b85d19b9d75a0c361c7b01285560dca9dd7d84b812e7e1fa1264b5. Test aún no evaluado. Se implementó improve_model.py para conservar la línea base y comparar una variante con 12.418 imágenes originales de train, una vista aumentada por imagen (sin espejo), pooling espacial 2×2, regularización L2 y dropout. La selección se hará por F1 macro de validación, con accuracy como desempate; la ejecución de la mejora está pendiente. No se garantiza superar la meta del 85%. No se presentan cifras de desempeño hasta completar la evaluación.
+Al buscar los archivos .keras y .h5 en AWS no encontramos el modelo anterior. Por eso entrenamos una nueva línea base, que es una primera versión funcional que utilizamos como referencia para comparar mejoras. No usamos el reporte histórico del repositorio como si correspondiera al modelo nuevo.
 
-| Métrica del nuevo modelo | Resultado |
+Para empezar elegimos 400 imágenes por clase, un total de 4.000, y mantuvimos todas las 2.621 imágenes de validación. La arquitectura utiliza MobileNetV2 congelada, Global Average Pooling (promedia los mapas de características), una capa Dense de 128 neuronas y una salida Softmax de diez clases. Dense es una capa en que las neuronas reciben las características de la capa anterior. Softmax transforma las salidas en valores que suman uno y nos permite ordenar las clases según la puntuación del modelo; eso no garantiza que esas puntuaciones estén bien calibradas.
+
+| Parámetro | Primera versión |
+|---|---|
+| Imágenes train / val | 4.000 / 2.621 |
+| Conductores train / val | 14 / 3 |
+| Tamaño de entrada | 224 × 224 RGB |
+| Optimizador | Adam |
+| Learning rate | 0,001 |
+| Dropout | 0,2 |
+| Regularización L2 | 0,0001 |
+| Épocas máximas | 30 |
+| Early Stopping | Paciencia 5 sobre val_loss |
+| Semilla | 42 |
+| TensorFlow | 2.22.0 |
+
+Adam es el algoritmo que ajusta los pesos del clasificador para reducir el error. El learning rate controla el tamaño de los ajustes. Dropout desactiva aleatoriamente parte de las activaciones durante el entrenamiento y L2 penaliza los pesos demasiado grandes. Ambas técnicas buscan reducir el sobreajuste. La semilla permite repetir la selección de imágenes y controlar parte de la aleatoriedad.
+
+El primer entrenamiento terminó correctamente en 380,52 segundos (6 minutos y 21 segundos). Aunque configuramos un máximo de 30 épocas, Early Stopping detuvo el proceso después de siete y recuperó los pesos de la época 2, porque allí se obtuvo el menor val_loss (1,33198).
+
+En la última época alcanzamos 96,07 % de accuracy en entrenamiento, pero solamente 45,06 % en validación. La versión recuperada de la época 2 obtuvo 52,88 % de accuracy en validación. Esto nos permitió reconocer un problema de sobreajuste (Overfitting): el modelo aprende a resolver muy bien las muestras conocidas, pero no consigue el mismo rendimiento con datos nuevos. La tabla de épocas al final del informe muestra este comportamiento. No corresponde afirmar que nuestro modelo tenga un 96 % de rendimiento en conductores desconocidos.
+
+Guardamos el modelo completo como saferoute_mvp.keras y comprobamos que se podía volver a cargar y obtener diez valores de salida para una imagen de validación. Guardar el modelo completo permite reutilizar la arquitectura y sus pesos sin entrenar nuevamente cada vez que iniciamos la aplicación.
+
+- Commit del entrenamiento: 85cbdd73160e56b9712cd73efbdad753fe09e864.
+- SHA-256 del primer modelo: fb4072f445b85d19b9d75a0c361c7b01285560dca9dd7d84b812e7e1fa1264b5.
+
+**Segundo experimento.** Para intentar reducir el sobreajuste preparamos improve_model.py. Conservaremos el primer modelo y probaremos las 12.418 imágenes de entrenamiento, con una versión aumentada por cada imagen (rotación, desplazamiento y contraste moderados). Usaremos pooling espacial de 2 × 2 para conservar parte de la ubicación de los patrones visuales, dropout de 0,5 y 0,35, regularización L2 de 0,001 y learning rate de 0,0003. La versión candidata se comparará con la línea base mediante F1 macro de validación, utilizando accuracy como desempate. Todavía no tenemos resultados de este segundo experimento. Como cambiamos varias condiciones a la vez, no podremos atribuir una eventual mejora a un único parámetro sin pruebas adicionales.
+
+**¿Cómo evaluaremos el modelo definitivo?** Accuracy indica la proporción total de predicciones correctas. Precision indica cuántas de las predicciones de una clase son realmente de esa clase. Recall indica cuántos ejemplos reales de una clase logramos identificar. F1 combina precision y recall mediante su media armónica. El promedio macro da el mismo peso a las diez clases. Además utilizaremos una matriz de confusión, que permite observar qué clases se confunden entre sí, con filas de etiquetas reales y columnas de predicciones.
+
+Reservamos las 2.423 imágenes de prueba para evaluar el modelo seleccionado. No las usamos para escoger sus parámetros. Los resultados siguientes quedan pendientes hasta ejecutar evaluate.py.
+
+| Métrica del modelo definitivo (test) | Resultado |
 |---|---|
 | Accuracy | Pendiente |
 | Precision macro | Pendiente |
 | Recall macro | Pendiente |
 | F1 macro | Pendiente |
 | Matriz de confusión y métricas por clase | Pendiente |
-| Tiempo de entrenamiento e inferencia | Línea base: entrenamiento total 380,52 s; inferencia final pendiente |
+| Tiempo de entrenamiento e inferencia | Línea base: 380,52 s de entrenamiento; inferencia final pendiente |
 | Identificador del artefacto evaluado | Línea base guardada y recargada; test pendiente |
 
 ### 3.4. Interfaz de usuario
-Se verificó la captura continua de una webcam física y, posteriormente, OBS Virtual Camera. Tras registrar los componentes de la cámara virtual y reiniciar Windows, Chrome reconoció OBS. Gradio mostró el video y AWS respondió con un valor temporal actualizado; el usuario confirmó que Stop detuvo el envío. Esto demuestra conectividad y transporte de fotogramas, no clasificación de distracciones. La interfaz final deberá mostrar la predicción, su confianza, incertidumbre y alertas, sin inventar mediciones.
+Para el prototipo elegimos Gradio porque permite crear una interfaz web directamente con Python. Primero hicimos una prueba sin el modelo de clasificación para comprobar que los fotogramas llegaban correctamente al servidor. La respuesta de AWS mostraba un valor de tiempo que cambiaba cuando recibía una nueva imagen. Así pudimos verificar que la cámara transmitía de manera continua y que el botón Stop detenía el envío.
+
+Después instalamos OBS Studio y probamos su cámara virtual con un video de YouTube. Al principio Chrome solo mostraba la cámara física. Registramos los componentes de la cámara virtual y reiniciamos Windows; después el navegador reconoció OBS y pudimos comprobar el envío continuo de imágenes.
+
+Esta prueba demuestra que podemos recibir video desde ambas fuentes, pero todavía no demuestra que el modelo clasifique las distracciones en directo. El siguiente paso es conectar el modelo guardado con la interfaz para mostrar su predicción, la puntuación de confianza y las alertas experimentales. También necesitamos comprobar si la imagen invertida es solamente una vista previa o si afecta los datos enviados al modelo.
 
 ### 3.5. Pruebas y mejoras
 | Prueba | Resultado comprobado |
@@ -124,15 +227,21 @@ Se verificó la captura continua de una webcam física y, posteriormente, OBS Vi
 | Evaluación de perspectivas frontal/lateral | Pendiente |
 | Alertas persistentes, respaldo MP4, estabilidad | Pendiente |
 
-La presentación se hará en un entorno controlado, sin utilizar el prototipo para tomar decisiones reales de conducción. Se evitará guardar imágenes faciales por defecto, se solicitará consentimiento y se empleará contenido audiovisual autorizado. Los umbrales serán experimentales. El estado indeterminado no garantiza detectar todas las entradas fuera de distribución.
+Realizaremos las pruebas de la presentación en un entorno controlado, no durante la conducción real. Queremos que el sistema pueda indicar un resultado indeterminado cuando no tenga suficiente información, en lugar de mostrar una clase como si siempre fuera correcta. Esto no garantiza detectar todas las imágenes desconocidas. También debemos utilizar contenido autorizado, pedir consentimiento y evitar guardar imágenes faciales por defecto. Las alertas todavía tendrán umbrales experimentales.
 
 ## 4. Impacto proyectado
 
 ### 4.1. Logros y beneficios
-El proyecto busca demostrar la viabilidad técnica de una herramienta de asistencia no punitiva para el transporte profesional. Los logros comprobados actualmente son la preparación del entorno, el inventario de datos y la comunicación de fuentes de video con el servidor. La eventual reducción de accidentes o falsas alarmas es un beneficio esperado, no medido en este proyecto.
+Con este proyecto buscamos aprender a utilizar la inteligencia artificial para reconocer comportamientos que podrían afectar la atención de un conductor. Hasta ahora logramos preparar el servidor, corregir un problema real del dataset, entrenar y guardar una primera red neuronal y comprobar la captura de video.
+
+Uno de los aprendizajes más importantes es que un modelo puede obtener resultados altos durante el entrenamiento y, aun así, equivocarse con personas nuevas. Por eso consideramos necesario medir el desempeño antes de confiar en sus predicciones.
+
+Si el sistema llega a funcionar adecuadamente, podría servir como apoyo preventivo y no punitivo para el transporte profesional. No hemos medido una reducción de accidentes ni demostrado que las alertas eviten riesgos reales, por lo que estos beneficios son esperados.
 
 ### 4.2. Mejoras futuras
-Ampliar el dataset con perspectivas y condiciones de iluminación representativas, evaluar en conductores y vehículos diferentes, ajustar los modelos según validación, calibrar alertas y estudiar privacidad y seguridad. Cualquier uso automotriz real requeriría validación de campo y requisitos de seguridad adicionales. Posponer funciones secundarias de flotas y paneles avanzados hasta completar el núcleo.
+Nos gustaría ampliar el dataset con imágenes de diferentes cámaras, vehículos, conductores y condiciones de iluminación. También queremos mejorar el modelo mediante pruebas de validación, incorporar el análisis facial y comprobar que las alertas no aparezcan por un movimiento breve o un parpadeo normal.
+
+Antes de utilizar SafeRoute en un vehículo real tendríamos que realizar pruebas de campo, revisar la privacidad de las imágenes y validar los requisitos de seguridad correspondientes. Por ahora preferimos terminar un prototipo que podamos explicar, medir y demostrar antes de agregar funciones secundarias como gestión de flotas.
 
 ## 5. Revisión y comentarios del equipo
 Pendiente de aportes individuales y foto del equipo con autorización. No se inventan opiniones.
@@ -150,7 +259,7 @@ Reservado para el instructor. Idea __/10; Aplicación __/30; Resultado __/30; Ge
 - [PR borrador #1](https://github.com/Nicricht/SafeRoute/pull/1).
 - [Tablero Trello](https://trello.com/b/YIgCoG9o/saferoute-capstone-sic-2026).
 
-**Próxima actualización:** incorporar la validación de las particiones depuradas, configuración del entrenamiento, métricas, capturas autorizadas y pruebas. No incluir la contraseña de Gradio, credenciales AWS ni imágenes privadas.
+**Próxima actualización:** incorporar los resultados del segundo experimento, la evaluación independiente del modelo seleccionado y las pruebas de integración. Mantener las evidencias libres de credenciales e imágenes privadas.
 
 ### Registro de EDA: conteo por clase tras limpieza
 
@@ -168,7 +277,7 @@ Reservado para el instructor. Idea __/10; Aplicación __/30; Resultado __/30; Ge
 | c9 | 1193 | 249 | 239 |
 | Total | 12418 | 2621 | 2423 |
 
-Distribución moderadamente equilibrada; 14/3/3 conductores. La cobertura de perspectivas y la generalización externa siguen sin verificar.
+Podemos observar que ninguna clase domina claramente las tres particiones. La separación por conductores es de 14/3/3. Todavía falta comprobar el rendimiento con perspectivas nuevas.
 
 ### Experimento 1: línea base (validación, no test)
 
@@ -182,4 +291,4 @@ Distribución moderadamente equilibrada; 14/3/3 conductores. La cobertura de per
 | 6 | 95.6% | 46.24% | 1.6762 |
 | 7 | 96.07% | 45.06% | 1.7301 |
 
-La época 2 fue restaurada según val_loss. La variante espacial se evaluará solamente con validación antes de elegir el modelo definitivo.
+Recuperamos la época 2 porque tenía la menor pérdida de validación. En las épocas posteriores vemos que la exactitud de entrenamiento aumenta mientras la de validación disminuye. Esta diferencia motivó nuestro segundo experimento. Compararemos la variante espacial utilizando únicamente validación antes de evaluar el modelo definitivo.
