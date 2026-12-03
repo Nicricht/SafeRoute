@@ -76,7 +76,7 @@ Este diagrama representa la arquitectura objetivo; solo la ruta de captura, tran
 ## 3. Resultados
 
 ### 3.1. Preprocesamiento de datos
-Se creó `src/validate_dataset.py`, que coteja los tres CSV con los archivos JPG, decodifica las imágenes, registra clases, duplicados y cruces de sujetos y hashes exactos. Genera `reports/dataset_audit.json`. Su ejecución real en AWS sigue pendiente. El informe deberá incorporar el resultado de esa ejecución antes de afirmar que no hay fuga de datos. No detecta todas las formas de duplicación aproximada.
+Se creó `src/validate_dataset.py`, que coteja los tres CSV con los archivos JPG, decodifica las imágenes, registra clases, duplicados y cruces de sujetos y hashes exactos. Genera `reports/dataset_audit.json`. La primera ejecución en AWS reveló duplicación de filas en cada CSV. No hubo rutas inexistentes, imágenes ilegibles ni solapamientos de sujetos, rutas o hashes exactos entre particiones. El resultado global fue VALIDATION FAILED por duplicados de ruta. Se implementó `src/prepare_splits.py` para deduplicar filas idénticas, rechazar conflictos de sujeto/partición y revalidar las copias en `reports/clean_splits/` sin modificar las originales. La ejecución de esta corrección todavía está pendiente. No detecta todas las formas de duplicación aproximada.
 
 ### 3.2. Análisis exploratorio de datos (EDA)
 | Indicador | Estado al redactar |
@@ -84,9 +84,13 @@ Se creó `src/validate_dataset.py`, que coteja los tres CSV con los archivos JPG
 | JPG encontrados | 22.423 |
 | Tamaño de data/ | 566M (du -sh) |
 | CSV de particiones | 3 |
-| Filas válidas por clase y partición | Pendiente de auditoría |
-| Conductores por partición | Pendiente de auditoría |
-| Solapamiento de sujetos y archivos | Pendiente de auditoría |
+| Imágenes únicas legibles (train / val / test) | 12.418 / 2.621 / 2.423 |
+| Conductores (train / val / test) | 14 / 3 / 3 |
+| Solapamiento de sujetos, rutas y hashes entre particiones | 0 en los tres pares |
+| Rutas inexistentes o imágenes ilegibles | 0 |
+| Filas duplicadas de ruta (train / val / test) | 12.418 / 2.621 / 2.423 |
+| Clases representadas por partición | 10 / 10 / 10 |
+| JPG fuera del conjunto de rutas únicas de los CSV | Diferencia preliminar de 4.961; verificar inventario etiquetado, sin incorporar automáticamente |
 
 El ángulo de cámara, iluminación, cabina y diversidad de conductores pueden afectar la generalización. El dataset no representa automáticamente todas las condiciones reales de conducción. La evaluación con webcam y video de otra perspectiva será una comprobación complementaria, no sustituto del test independiente.
 
@@ -144,4 +148,4 @@ Reservado para el instructor. Idea __/10; Aplicación __/30; Resultado __/30; Ge
 - [PR borrador #1](https://github.com/Nicricht/SafeRoute/pull/1).
 - [Tablero Trello](https://trello.com/b/YIgCoG9o/saferoute-capstone-sic-2026).
 
-**Próxima actualización:** reemplazar estados pendientes con evidencia real de auditoría, configuración del entrenamiento, métricas, capturas autorizadas y pruebas. No incluir la contraseña de Gradio, credenciales AWS ni imágenes privadas.
+**Próxima actualización:** incorporar la validación de las particiones depuradas, configuración del entrenamiento, métricas, capturas autorizadas y pruebas. No incluir la contraseña de Gradio, credenciales AWS ni imágenes privadas.
