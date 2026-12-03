@@ -1,0 +1,18 @@
+{
+  "source": "Salida de terminal AWS compartida por el usuario",
+  "date": "2026-12-03",
+  "model_sha256": "5ac3fd36d055e31621dbdc251bbca584b7612f968e447c7fee1af9c1572bf837",
+  "native_packages_installed": [
+    "libegl1",
+    "libgles2",
+    "libopengl0"
+  ],
+  "face_landmarker_loaded": true,
+  "cpu_delegate": "XNNPACK",
+  "cnn_validation_sample_prediction": "c0",
+  "validation_sample_faces": 0,
+  "synthetic_temporal_rules": "passed",
+  "hybrid_self_test": "passed",
+  "positive_face_detection_verified": false,
+  "live_hybrid_camera_test": "pending"
+}
