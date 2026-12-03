@@ -377,6 +377,8 @@ Implementamos app/dms_demo.py como versión separada, preservando app/hybrid_dem
 
 **Rediseño centrado en el usuario.** Simplificamos la pantalla de `app/dms_demo.py` con una interfaz oscura, cámara, calibración breve y un único estado visual con mensajes sencillos y colores acompañados de texto. Las mediciones y predicciones CNN quedan en Información técnica, cerrada por defecto. Agregamos una actualización visual a estado indeterminado cuando no llegan fotogramas recientes, para no mostrar un aviso antiguo como si fuera actual. No cambiamos las reglas faciales, el modelo entrenado ni sus métricas; la CNN sigue sin activar avisos. El cambio está versionado en `b3e40d7d` y contiene una autoprueba de nueve estados visuales; la ejecución en AWS y la comprobación visual con cámara siguen pendientes.
 
+**Corrección de legibilidad tras la prueba de interfaz.** La captura confirmó que el aviso de giro se mostraba en blanco, sin explicar la señal concreta, y el panel técnico tenía poco contraste y desplazamiento horizontal. Corregimos la presentación con fondo, borde y texto propios de cada estado, iconos diferenciados y mensajes específicos para giro de cabeza, cierre bilateral y desplazamiento ocular estimado. El cambio `684c33bc` conserva las reglas y el modelo; incluye doce casos de autoprueba de presentación. Pendiente comprobar visualmente en AWS.
+
 ### 3.5. Pruebas y mejoras
 | Prueba | Resultado comprobado |
 |---|---|
