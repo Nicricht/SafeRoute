@@ -35,7 +35,7 @@ Para organizar el trabajo utilizamos [Trello](https://trello.com/b/YIgCoG9o/safe
 
 Completamos la revisión del repositorio, la preparación de AWS, la instalación de las bibliotecas y la prueba de la webcam (SR-01 a SR-04). También comprobamos el funcionamiento básico de OBS, aunque todavía falta probar el respaldo MP4 y revisar la orientación y el recorte de la imagen.
 
-Al buscar el modelo anterior en AWS no encontramos sus archivos. Por eso decidimos entrenar una nueva versión. Ya completamos la validación del dataset y obtuvimos un primer modelo guardado y recargado correctamente. Ahora estamos trabajando en mejorar su capacidad de generalización.
+Al buscar el modelo anterior en AWS no encontramos sus archivos. Por eso decidimos entrenar una nueva versión. Ya completamos la validación del dataset y obtuvimos un primer modelo guardado y recargado correctamente. Comparamos dos versiones del modelo y seleccionamos la espacial usando los resultados de validación.
 
 Como la presentación es el 3 de diciembre a las 18:00, organizamos una [ruta crítica](https://trello.com/c/pImPdnIk) con las tareas indispensables y sus horarios objetivo. Esto nos permite adaptar la planificación sin dar por terminadas tareas que aún no tienen evidencia.
 
@@ -85,7 +85,7 @@ Congelamos el extractor de características, lo que significa que sus pesos no s
 
 **Preprocesamiento.** Todas las imágenes deben tener un formato compatible con el modelo. Las convertimos a RGB (tres canales de color), las redimensionamos a 224 × 224 píxeles y normalizamos sus valores desde el intervalo de 0 a 255 al intervalo de -1 a 1 dentro del modelo. De esta forma mantenemos el mismo tratamiento durante el entrenamiento y la predicción.
 
-Para mejorar el modelo estamos preparando un experimento con Data Augmentation, que consiste en generar variaciones de las imágenes de entrenamiento. No usaremos el espejo horizontal indiscriminadamente, porque cambiaría el significado de las clases derecha e izquierda. Una rotación pequeña tampoco puede transformar una fotografía lateral en una fotografía frontal real.
+Para mejorar el modelo realizamos un experimento con Data Augmentation, que consiste en generar variaciones de las imágenes de entrenamiento. No utilizamos el espejo horizontal indiscriminadamente, porque cambiaría el significado de las clases derecha e izquierda. Una rotación pequeña tampoco puede transformar una fotografía lateral en una fotografía frontal real.
 
 **Separación de datos.** Utilizamos entrenamiento para ajustar los parámetros, validación para comparar modelos y prueba para evaluar el modelo seleccionado. Los conductores no se repiten entre esos grupos. Esto ayuda a evitar la fuga de datos (Data Leakage), que puede ocurrir cuando la información que debería quedar reservada para evaluar influye en el entrenamiento. La separación por persona reduce ese riesgo, aunque no garantiza por sí sola que el modelo funcione con cualquier cámara.
 
@@ -96,7 +96,7 @@ Nuestro trabajo parte desde los datos y termina en una aplicación que permite u
 2. Limpiamos y comprobamos las particiones con prepare_splits.py.
 3. Organizamos la carga y el preprocesamiento en dataset.py.
 4. Definimos la arquitectura en model.py y entrenamos con train.py.
-5. Preparamos improve_model.py para comparar una versión candidata usando validación.
+5. Ejecutamos improve_model.py para comparar una versión candidata usando validación.
 6. Dejamos evaluate.py listo para medir el modelo seleccionado sobre la partición de prueba.
 7. Integraremos el modelo con la cámara y probaremos el comportamiento del prototipo.
 
@@ -192,7 +192,23 @@ Guardamos el modelo completo como saferoute_mvp.keras y comprobamos que se podí
 - Commit del entrenamiento: 85cbdd73160e56b9712cd73efbdad753fe09e864.
 - SHA-256 del primer modelo: fb4072f445b85d19b9d75a0c361c7b01285560dca9dd7d84b812e7e1fa1264b5.
 
-**Segundo experimento.** Para intentar reducir el sobreajuste preparamos improve_model.py. Conservaremos el primer modelo y probaremos las 12.418 imágenes de entrenamiento, con una versión aumentada por cada imagen (rotación, desplazamiento y contraste moderados). Usaremos pooling espacial de 2 × 2 para conservar parte de la ubicación de los patrones visuales, dropout de 0,5 y 0,35, regularización L2 de 0,001 y learning rate de 0,0003. La versión candidata se comparará con la línea base mediante F1 macro de validación, utilizando accuracy como desempate. Todavía no tenemos resultados de este segundo experimento. Como cambiamos varias condiciones a la vez, no podremos atribuir una eventual mejora a un único parámetro sin pruebas adicionales.
+**Segundo experimento.** Para intentar reducir el sobreajuste ejecutamos improve_model.py. Conservamos el primer modelo y utilizamos las 12.418 imágenes originales de entrenamiento más una versión aumentada por cada imagen. Así trabajamos con 24.836 ejemplos, aunque las imágenes aumentadas no representan conductores nuevos. Aplicamos rotaciones, desplazamientos y cambios de contraste moderados sin invertir las clases derecha e izquierda.
+
+También modificamos el pooling. En vez de promediar todo el mapa de características, conservamos cuatro regiones mediante pooling espacial de 2 × 2. Esto permite mantener parte de la ubicación de las manos y otros objetos en la imagen. Aumentamos el dropout a 0,5 y 0,35, usamos regularización L2 de 0,001 y redujimos el learning rate a 0,0003.
+
+| Indicador de validación | Línea base | Modelo espacial |
+|---|---:|---:|
+| Accuracy | 52,88 % | 61,85 % |
+| F1 macro | 51,97 % | 60,47 % |
+| Pérdida (loss) | 1,33198 | 1,28741 |
+
+El segundo experimento duró 1.917,31 segundos (31 minutos y 57 segundos). Early Stopping recuperó la primera época, que obtuvo la menor pérdida de validación. Aunque la segunda época tuvo una exactitud del 62,61 %, no fue la versión conservada.
+
+Mejoramos la exactitud en aproximadamente 8,97 puntos porcentuales y F1 macro en 8,50 puntos porcentuales. Todavía observamos sobreajuste: en la última época, la exactitud de entrenamiento alcanzó el 96,86 % y la de validación fue 60,24 %. Tampoco alcanzamos la meta del 85 %. Como cambiamos varios parámetros a la vez, no podemos asegurar cuál de ellos causó la mejora por separado.
+
+Seleccionamos el modelo espacial porque obtuvo el mayor F1 macro sobre los mismos datos de validación. El programa guardó y verificó el modelo completo y lo dejó como saferoute_mvp.keras para la evaluación. Conservamos la línea base. No utilizamos test para elegir la versión. El SHA-256 del modelo seleccionado es cf8101936d31f39490076b5e72c189317c5b8aad46b26462e9948cc56cdec309. Los resultados agregados están en [experimento_02.json](evidencias/experimento_02.json).
+
+Para terminar el prototipo académico priorizamos evaluar esta versión e integrarla con la cámara. Dejamos para mejoras futuras la comparación adicional con regresión logística y otros ajustes, sin afirmar que el modelo actual esté listo para seguridad vial real.
 
 **¿Cómo evaluaremos el modelo definitivo?** Accuracy indica la proporción total de predicciones correctas. Precision indica cuántas de las predicciones de una clase son realmente de esa clase. Recall indica cuántos ejemplos reales de una clase logramos identificar. F1 combina precision y recall mediante su media armónica. El promedio macro da el mismo peso a las diez clases. Además utilizaremos una matriz de confusión, que permite observar qué clases se confunden entre sí, con filas de etiquetas reales y columnas de predicciones.
 
@@ -205,8 +221,8 @@ Reservamos las 2.423 imágenes de prueba para evaluar el modelo seleccionado. No
 | Recall macro | Pendiente |
 | F1 macro | Pendiente |
 | Matriz de confusión y métricas por clase | Pendiente |
-| Tiempo de entrenamiento e inferencia | Línea base: 380,52 s de entrenamiento; inferencia final pendiente |
-| Identificador del artefacto evaluado | Línea base guardada y recargada; test pendiente |
+| Tiempo de entrenamiento e inferencia | Línea base: 380,52 s; segundo experimento: 1.917,31 s; inferencia final pendiente |
+| Identificador del artefacto evaluado | Modelo espacial seleccionado y recargado; test pendiente |
 
 ### 3.4. Interfaz de usuario
 Para el prototipo elegimos Gradio porque permite crear una interfaz web directamente con Python. Primero hicimos una prueba sin el modelo de clasificación para comprobar que los fotogramas llegaban correctamente al servidor. La respuesta de AWS mostraba un valor de tiempo que cambiaba cuando recibía una nueva imagen. Así pudimos verificar que la cámara transmitía de manera continua y que el botón Stop detenía el envío.
@@ -259,7 +275,7 @@ Reservado para el instructor. Idea __/10; Aplicación __/30; Resultado __/30; Ge
 - [PR borrador #1](https://github.com/Nicricht/SafeRoute/pull/1).
 - [Tablero Trello](https://trello.com/b/YIgCoG9o/saferoute-capstone-sic-2026).
 
-**Próxima actualización:** incorporar los resultados del segundo experimento, la evaluación independiente del modelo seleccionado y las pruebas de integración. Mantener las evidencias libres de credenciales e imágenes privadas.
+**Próxima actualización:** incorporar la evaluación independiente del modelo seleccionado y las pruebas de integración. Mantener las evidencias libres de credenciales e imágenes privadas.
 
 ### Registro de EDA: conteo por clase tras limpieza
 
@@ -291,4 +307,18 @@ Podemos observar que ninguna clase domina claramente las tres particiones. La se
 | 6 | 95.6% | 46.24% | 1.6762 |
 | 7 | 96.07% | 45.06% | 1.7301 |
 
-Recuperamos la época 2 porque tenía la menor pérdida de validación. En las épocas posteriores vemos que la exactitud de entrenamiento aumenta mientras la de validación disminuye. Esta diferencia motivó nuestro segundo experimento. Compararemos la variante espacial utilizando únicamente validación antes de evaluar el modelo definitivo.
+Recuperamos la época 2 porque tenía la menor pérdida de validación. En las épocas posteriores vemos que la exactitud de entrenamiento aumenta mientras la de validación disminuye. Esta diferencia motivó nuestro segundo experimento. Comparamos la variante espacial utilizando únicamente validación antes de evaluar el modelo definitivo.
+
+### Experimento 2: variante espacial (validación, no test)
+
+| Época | Accuracy train | Accuracy val | Loss val |
+|---:|---:|---:|---:|
+| 1 | 63.61 % | 61.85 % | 1.2874 |
+| 2 | 87.49 % | 62.61 % | 1.3150 |
+| 3 | 92.11 % | 61.92 % | 1.3699 |
+| 4 | 94.02 % | 59.75 % | 1.4887 |
+| 5 | 95.22 % | 61.58 % | 1.4774 |
+| 6 | 96.18 % | 61.12 % | 1.5550 |
+| 7 | 96.86 % | 60.24 % | 1.6064 |
+
+La primera época fue restaurada por su menor pérdida de validación. El rendimiento de prueba sigue pendiente.
