@@ -192,10 +192,10 @@ def main():
                 cnn = gr.Textbox(label="CNN: predicción tentativa (no activa alertas)",interactive=False)
                 scores = gr.Label(num_top_classes=3,label="Puntuaciones de las 10 clases")
         camera.stream(process,[camera,state],[status,detail,cnn,scores,state],
-                      time_limit=120,stream_every=0.5,concurrency_limit=1)
+                      time_limit=120,stream_every=0.5,concurrency_limit=1,concurrency_id="camera_state")
         calibrate_btn.click(calibrate,state,[state,calibration],queue=True,
                             concurrency_id="camera_state",concurrency_limit=1)
-        reset_btn.click(lambda:(new_state(),"Referencia eliminada"),None,[state,calibration],queue=True)
+        reset_btn.click(lambda:(new_state(),"Referencia eliminada"),None,[state,calibration],queue=True,concurrency_id="camera_state",concurrency_limit=1)
     if args.share:
         password = secrets.token_urlsafe(16)
         print("Usuario: demo | Clave temporal:",password,flush=True)
