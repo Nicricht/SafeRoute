@@ -1,0 +1,73 @@
+{
+  "source": "Salida de terminal AWS compartida por el usuario, transcrita; no es una nueva ejecución.",
+  "experiment": "spatial_transfer_learning",
+  "train_original_images": 12418,
+  "train_augmented_images": 12418,
+  "validation_images": 2621,
+  "test_used": false,
+  "baseline": {
+    "accuracy": 0.5288057993132392,
+    "f1_macro": 0.5196838126967944
+  },
+  "spatial": {
+    "accuracy": 0.6184662342617322,
+    "f1_macro": 0.6047281483479638,
+    "loss": 1.2874091863632202
+  },
+  "selected": "saferoute_spatial.keras",
+  "selected_sha256": "cf8101936d31f39490076b5e72c189317c5b8aad46b26462e9948cc56cdec309",
+  "selection": "validation macro F1 then accuracy",
+  "seconds": 1917.31,
+  "restored_epoch": 1,
+  "epoch_logs_rounded": [
+    {
+      "epoch": 1,
+      "accuracy": 0.6361,
+      "loss": 1.3382,
+      "val_accuracy": 0.6185,
+      "val_loss": 1.2874
+    },
+    {
+      "epoch": 2,
+      "accuracy": 0.8749,
+      "loss": 0.5056,
+      "val_accuracy": 0.6261,
+      "val_loss": 1.315
+    },
+    {
+      "epoch": 3,
+      "accuracy": 0.9211,
+      "loss": 0.3723,
+      "val_accuracy": 0.6192,
+      "val_loss": 1.3699
+    },
+    {
+      "epoch": 4,
+      "accuracy": 0.9402,
+      "loss": 0.3056,
+      "val_accuracy": 0.5975,
+      "val_loss": 1.4887
+    },
+    {
+      "epoch": 5,
+      "accuracy": 0.9522,
+      "loss": 0.2737,
+      "val_accuracy": 0.6158,
+      "val_loss": 1.4774
+    },
+    {
+      "epoch": 6,
+      "accuracy": 0.9618,
+      "loss": 0.2408,
+      "val_accuracy": 0.6112,
+      "val_loss": 1.555
+    },
+    {
+      "epoch": 7,
+      "accuracy": 0.9686,
+      "loss": 0.2187,
+      "val_accuracy": 0.6024,
+      "val_loss": 1.6064
+    }
+  ]
+}

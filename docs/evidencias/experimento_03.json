@@ -1,0 +1,36 @@
+{
+  "source": "Salida de terminal AWS compartida por el usuario; transcripción de evidencia, no ejecución nueva.",
+  "experiment": "bounded_partial_fine_tuning",
+  "reference": {
+    "accuracy": 0.6184662342617322,
+    "f1_macro": 0.6047281483479638,
+    "loss": 1.2874091863632202
+  },
+  "trials": [
+    {
+      "epoch": 1,
+      "train_accuracy_reported": 0.8125,
+      "validation": {
+        "accuracy": 0.6528042731781762,
+        "f1_macro": 0.6365015430682484
+      }
+    },
+    {
+      "epoch": 2,
+      "train_accuracy_reported": 0.9375,
+      "validation": {
+        "accuracy": 0.5856543304082411,
+        "f1_macro": 0.5764192349218769
+      }
+    }
+  ],
+  "selected": "saferoute_finetuned_mvp.keras",
+  "selected_sha256": "5ac3fd36d055e31621dbdc251bbca584b7612f968e447c7fee1af9c1572bf837",
+  "selected_epoch": 1,
+  "selection": "validation macro F1 then accuracy",
+  "test_used": false,
+  "seconds": 678.95,
+  "budget_seconds": 2160,
+  "spatial_backup": "saferoute_spatial.keras",
+  "note": "La exactitud de entrenamiento proviene del registro train_on_batch; no se interpreta como evaluación independiente de todo train."
+}

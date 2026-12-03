@@ -1,0 +1,16 @@
+{
+  "source": "Salida parcial del programa src/probe_external_rgb.py compartida por el usuario",
+  "dataset": "Drive&Act",
+  "partition": "split_0.train",
+  "probes": 24,
+  "decoded": 24,
+  "seconds": 8.15,
+  "skipped": [],
+  "visible_video_properties": {
+    "width": 960,
+    "height": 540,
+    "fps": 15
+  },
+  "visible_participant": "vp7",
+  "note": "La salida incluye el resumen completo, pero no todos los identificadores ni intervalos de los tres videos. El archivo íntegro permanece en reports/driveandact_train_probe.json en AWS. Índices provisionales de base cero; no se ha validado alineación temporal ni semántica. Sin entrenamiento ni exportación de fotogramas."
+}

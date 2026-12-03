@@ -1,0 +1,100 @@
+{
+  "source": "Salida de terminal AWS compartida por usuario, auditoría RGB split_0",
+  "dataset": "Drive&Act",
+  "video_files": 30,
+  "unique_video_keys": 30,
+  "duplicate_video_keys": [],
+  "videos_without_timestamps": [
+    "vp9/run1_2018-05-23-16-18-22.kinect_color"
+  ],
+  "timestamps_without_video": [],
+  "partitions": {
+    "train": {
+      "participants": [
+        "1",
+        "10",
+        "12",
+        "2",
+        "3",
+        "4",
+        "6",
+        "7",
+        "8",
+        "9"
+      ],
+      "tasklevel": 5483,
+      "midlevel": 6642,
+      "objectlevel": 6554
+    },
+    "val": {
+      "participants": [
+        "14",
+        "15"
+      ],
+      "tasklevel": 1279,
+      "midlevel": 1430,
+      "objectlevel": 1484
+    },
+    "test": {
+      "participants": [
+        "11",
+        "13",
+        "5"
+      ],
+      "tasklevel": 1717,
+      "midlevel": 2222,
+      "objectlevel": 1931
+    }
+  },
+  "all_rows_matched": true,
+  "invalid_intervals_reported": 0,
+  "participant_overlap": false,
+  "midlevel_selected_counts": {
+    "sitting_still": [
+      1810,
+      280,
+      707
+    ],
+    "fetching_an_object": [
+      497,
+      111,
+      148
+    ],
+    "eating": [
+      493,
+      149,
+      235
+    ],
+    "interacting_with_phone": [
+      323,
+      65,
+      83
+    ],
+    "using_multimedia_display": [
+      318,
+      56,
+      100
+    ],
+    "talking_on_phone": [
+      212,
+      62,
+      85
+    ],
+    "drinking": [
+      113,
+      22,
+      24
+    ],
+    "looking_or_moving_around (e.g. searching)": [
+      74,
+      11,
+      17
+    ]
+  },
+  "counts_order": [
+    "train",
+    "val",
+    "test"
+  ],
+  "limitations": "Validación de rutas e intervalos numéricos, no de decodificación, límites reales de fotogramas, convención temporal, semántica ni calidad visual. No entrenamiento."
+}

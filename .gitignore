@@ -17,3 +17,10 @@ __pycache__/
 # Archivos del sistema operativo
 .DS_Store
 Thumbs.db
+
+# Local environment and generated audit outputs
+.venv/
+reports/
+
+# External research data, never redistribute
+/data/external/

@@ -1,0 +1,30 @@
+{
+  "source": "Salida de terminal AWS compartida por el usuario",
+  "dataset": "Drive&Act",
+  "files": [
+    {
+      "file": "iccv_activities_3s.zip",
+      "bytes": 8814535,
+      "sha256": "d200ad6a00f2f374cf4cfe54fcf6565bb17eb25961829ae71eb75d89033a760a",
+      "entries": 249,
+      "uncompressed_bytes": 72797609
+    },
+    {
+      "file": "iccv_openpose_3d.zip",
+      "bytes": 448854762,
+      "sha256": "57e0952ac6d5d40fe80b720a28704b7395722740a6213576646168708b3a747a",
+      "entries": 45,
+      "uncompressed_bytes": 1268458865
+    },
+    {
+      "file": "kinect_color.zip",
+      "bytes": 5256569061,
+      "sha256": "05fa4cfa6d55f8e2a7abca9e1e7b31ccbbc7497a035f273e620d6672c1946ad3",
+      "entries": 75,
+      "uncompressed_bytes": 5256551349
+    }
+  ],
+  "original_dataset_untouched": true,
+  "training_with_external_data": false,
+  "inventory_pending": true
+}
