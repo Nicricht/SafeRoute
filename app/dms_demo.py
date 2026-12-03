@@ -5,6 +5,7 @@ Then: python app/dms_demo.py --share
 Fallback: python app/app.py --share
 """
 import argparse
+import inspect
 from demo_auth import demo_auth
 import time
 import threading
@@ -290,6 +291,98 @@ def self_test(mp, detector, model):
     print("DMS SELF-TEST PASSED (synthetic temporal rules and runtime; camera pending)",flush=True)
 
 
+
+# Presentation only: the raw DMS decisions and CNN scores remain independent.
+UI_CSS = """
+.gradio-container {
+    background: #0c1422 !important;
+    color: #eaf0f7 !important;
+    --body-background-fill: #0c1422;
+    --body-text-color: #eaf0f7;
+    --block-background-fill: #142033;
+    --block-border-color: #304057;
+    --block-label-text-color: #c5d0df;
+    --input-background-fill: #101b2b;
+    --input-text-color: #eaf0f7;
+    --input-border-color: #304057;
+    --color-accent: #36d6a1;
+    --button-primary-background-fill: #36d6a1;
+    --button-primary-text-color: #081b18;
+    --button-secondary-background-fill: #25364b;
+    --button-secondary-text-color: #eaf0f7;
+}
+#sr-shell {max-width: 1140px; margin: 0 auto; padding: 24px 10px; gap: 16px;}
+#sr-brand {padding: 8px 4px 18px; border-bottom: 1px solid #2c394d;}
+#sr-brand h1 {color: #eaf0f7; font-size: 36px; margin: 0; letter-spacing: -1.5px;}
+#sr-brand h1 span {color: #36d6a1;}
+#sr-brand p {color: #b4c1d3; font-size: 16px; margin: 5px 0;}
+#sr-camera {border: 1px solid #304057; border-radius: 18px; overflow: hidden; background: #101b2b;}
+#sr-status {background: transparent !important; border: 0 !important; padding: 0 !important;}
+.sr-state {min-height: 220px; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; text-align: center; gap: 12px; background: #142033;
+    border: 1px solid #304057; border-radius: 18px; padding: 30px 16px;}
+.sr-symbol {font-size: 46px; line-height: 1; font-weight: 700;}
+.sr-title {font-size: clamp(23px, 3vw, 33px); font-weight: 750; line-height: 1.15;}
+.sr-message {color: #d0dbea; font-size: 16px; max-width: 340px; line-height: 1.5;}
+.sr-idle {color: #b9c6d8;} .sr-ok {color: #36d6a1;}
+.sr-watch {color: #ffcf76;} .sr-alert {color: #ff8490;}
+#sr-calibration textarea {font-size: 14px;}
+#sr-footer {font-size: 13px; color: #b4c1d3; text-align: center; padding: 8px;}
+#sr-shell button {min-height: 44px; border-radius: 10px;}
+#sr-help p {font-size: 14px; color: #c5d0df;}
+@media (max-width: 600px) {#sr-shell {padding: 12px 0;} .sr-state {min-height: 180px;}}
+"""
+
+
+def status_panel(status):
+    # Only fixed, curated text is inserted into HTML.
+    if status.startswith("AVISO"):
+        if "Cierre ocular" in status:
+            kind, symbol, title, message = "alert", "!", "Cierre ocular prolongado", "Se detectó una señal de cierre de ambos ojos."
+        else:
+            kind, symbol, title, message = "alert", "!", "Posible distracción", "Vuelve a mirar hacia el frente de la simulación."
+    elif status.startswith("Observando"):
+        kind, symbol, title, message = "watch", "◷", "Evaluando una señal", "Mantén la postura de prueba. Todavía no hay un aviso."
+    elif status.startswith("Sin señal"):
+        kind, symbol, title, message = "ok", "✓", "Sin señales persistentes", "No se observan señales faciales persistentes. No confirma atención."
+    elif "Calibra" in status:
+        kind, symbol, title, message = "idle", "◎", "Calibra tu postura", "Mira al frente con los ojos abiertos y pulsa Calibrar."
+    elif "Rostro no visible" in status:
+        kind, symbol, title, message = "idle", "◎", "Rostro no detectado", "Ajusta la cámara o mejora la iluminación."
+    elif "Varios rostros" in status:
+        kind, symbol, title, message = "idle", "◎", "Más de un rostro", "Deja solamente a la persona que realiza la prueba frente a la cámara."
+    elif "Mirada no estimable" in status:
+        kind, symbol, title, message = "idle", "◎", "Visibilidad insuficiente", "Mira al frente y mejora la iluminación."
+    elif "Sin imagen" in status or "Esperando cámara" in status or "Sin fotogramas" in status:
+        kind, symbol, title, message = "idle", "▷", "Inicia la cámara", "Activa la cámara para comenzar la demostración."
+    else:
+        kind, symbol, title, message = "idle", "◎", "No podemos evaluar la señal", "Revisa la cámara e intenta calibrar nuevamente."
+    return (
+        f'<div class="sr-state sr-{kind}" role="status" aria-live="polite">'
+        f'<div class="sr-symbol" aria-hidden="true">{symbol}</div>'
+        f'<div class="sr-title">{title}</div>'
+        f'<div class="sr-message">{message}</div></div>'
+    )
+
+
+def ui_self_test():
+    cases = [
+        ("Sin señal facial persistente (no confirma atención)", "sr-ok", "No confirma atención"),
+        ("Observando señal · Cambio de orientación de cabeza", "sr-watch", "Todavía no hay un aviso"),
+        ("AVISO EXPERIMENTAL · Cambio de orientación de cabeza", "sr-alert", "Posible distracción"),
+        ("AVISO EXPERIMENTAL · Cierre ocular bilateral estimado", "sr-alert", "Cierre ocular prolongado"),
+        ("INDETERMINADO · Rostro no visible", "sr-idle", "Rostro no detectado"),
+        ("INDETERMINADO · Calibra la postura inicial", "sr-idle", "Calibra tu postura"),
+        ("INDETERMINADO · Mirada no estimable con esta imagen", "sr-idle", "Visibilidad insuficiente"),
+        ("INDETERMINADO · Sin imagen", "sr-idle", "Inicia la cámara"),
+        ("INDETERMINADO · MediaPipe no disponible", "sr-idle", "No podemos evaluar"),
+    ]
+    for raw, css, title in cases:
+        rendered = status_panel(raw)
+        assert css in rendered and title in rendered, raw
+    print("UI STATUS MAPPING PASSED", flush=True)
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--self-test",action="store_true")
@@ -298,6 +391,7 @@ def main():
     model = load_verified_model()
     mp, detector = load_face()
     self_test(mp,detector,model)
+    ui_self_test()
     if args.self_test:
         detector.close()
         return
@@ -333,14 +427,14 @@ def main():
     def reset_now(request: gr.Request):
         with state_lock:
             sessions[session_key(request)] = (time.monotonic(), new_state())
-        return "Referencia eliminada"
+        return "Calibra nuevamente", status_panel("INDETERMINADO · Calibra la postura inicial")
 
     def process(image, request: gr.Request):
         key = session_key(request)
         if image is None:
             with state_lock:
                 sessions[key] = (time.monotonic(), new_state())
-            return "INDETERMINADO · Sin imagen","Esperando cámara","Sin imagen",{}
+            return status_panel("INDETERMINADO · Sin imagen"),"Esperando cámara","Sin imagen",{}
         started = time.monotonic()
         try:
             obs = observe(mp,detector,image)
@@ -354,36 +448,59 @@ def main():
             status,detail = "INDETERMINADO · MediaPipe no disponible","Usa el respaldo CNN si persiste"
         cnn, scores, _ = classify(model,image)
         detail += f"\nProcesamiento total: {(time.monotonic()-started)*1000:.0f} ms"
-        return status,detail,cnn,scores
+        return status_panel(status),status+"\n"+detail,cnn,scores
 
-    with gr.Blocks(title="SafeRoute · Monitor de atención experimental") as demo:
-        gr.Markdown("# SafeRoute | Monitor de atención experimental\n"
-                    "Demostración controlada. CNN evaluada: 65,17% accuracy, F1 macro 62,58%. "
-                    "Señales independientes de cabeza, apertura de ojos y desplazamiento de iris; no estimamos la zona real de la vía. "
-                    "No usar durante la conducción real. No introducir video sin consentimiento.")
-        with gr.Row():
-            with gr.Column(scale=2):
-                camera = gr.Image(sources=["webcam"],streaming=True,type="numpy",label="Cámara física u OBS")
-                gr.Markdown("Con la cámara activa, mira un punto fijo que represente la vía frontal, con ambos ojos abiertos, durante 4 segundos y pulsa calibrar. "
-                            "Reinicia la referencia al cambiar cámara o persona.")
-                with gr.Row():
-                    calibrate_btn = gr.Button("Calibrar postura neutral",variant="primary")
-                    reset_btn = gr.Button("Reiniciar referencia")
-                calibration = gr.Textbox(label="Calibración",interactive=False)
-            with gr.Column(scale=2):
-                status = gr.Textbox(label="Señales faciales y estado experimental",interactive=False)
-                detail = gr.Textbox(label="Mediciones observadas",lines=4,interactive=False)
-                with gr.Accordion("Detalles técnicos de la CNN (no activa avisos)",open=False):
-                    cnn = gr.Textbox(label="CNN: predicción tentativa",interactive=False)
-                    scores = gr.Label(num_top_classes=3,label="Puntuaciones de las 10 clases")
-        camera.stream(process,[camera],[status,detail,cnn,scores],
-                      time_limit=120,stream_every=0.5,concurrency_limit=1)
-        calibrate_btn.click(calibrate_now,None,calibration,queue=False,show_progress="hidden")
-        reset_btn.click(reset_now,None,calibration,queue=False,show_progress="hidden")
-    if args.share:
-        demo.launch(share=True, auth=demo_auth())
+    def watchdog(request: gr.Request):
+        # Do not leave an old green/red card visible when streaming stops.
+        with state_lock:
+            entry = sessions.get(session_key(request))
+            last = entry[1].get("time") if entry else None
+            if last is not None and time.monotonic() - last <= 3:
+                return gr.skip(), gr.skip(), gr.skip(), gr.skip()
+        return status_panel("INDETERMINADO · Sin fotogramas"), "Sin fotogramas recientes", "Sin imagen", {}
+
+    # Gradio 5 puts CSS in Blocks; Gradio 6 puts it in launch.
+    blocks_options = {}
+    launch_options = {}
+    if "css" in inspect.signature(gr.Blocks.__init__).parameters:
+        blocks_options["css"] = UI_CSS
     else:
-        demo.launch(share=False)
+        launch_options["css"] = UI_CSS
+    with gr.Blocks(title="SafeRoute | Seguridad vial", **blocks_options) as demo:
+        with gr.Column(elem_id="sr-shell"):
+            gr.HTML('<header id="sr-brand"><h1>Safe<span>Route</span></h1>'
+                    '<p>Asistente experimental de seguridad vial</p></header>')
+            with gr.Row(equal_height=False):
+                with gr.Column(scale=3, min_width=290):
+                    camera = gr.Image(sources=["webcam"], streaming=True, type="numpy",
+                                      label="Cámara del conductor", elem_id="sr-camera")
+                    gr.Markdown("Activa la cámara, mira al frente durante 4 segundos y pulsa **Calibrar**.",
+                                elem_id="sr-help")
+                    with gr.Row():
+                        calibrate_btn = gr.Button("Calibrar", variant="primary")
+                        reset_btn = gr.Button("Reiniciar")
+                    calibration = gr.Textbox(value="Pendiente de calibración", label="Preparación",
+                                             interactive=False, elem_id="sr-calibration")
+                with gr.Column(scale=2, min_width=280):
+                    status = gr.HTML(value=status_panel("INDETERMINADO · Esperando cámara"), elem_id="sr-status")
+                    with gr.Accordion("Información técnica", open=False):
+                        detail = gr.Textbox(label="Mediciones faciales", lines=5, interactive=False)
+                        gr.Markdown("**CNN experimental:** accuracy 65,17%; F1 macro 62,58%. "
+                                    "La CNN no activa avisos y no confirma atención ni seguridad.")
+                        cnn = gr.Textbox(label="Predicción tentativa", interactive=False)
+                        scores = gr.Label(num_top_classes=3, label="Puntuaciones del modelo")
+            gr.HTML('<footer id="sr-footer">Demostración experimental · No usar durante la conducción real. '
+                    'Utiliza únicamente imágenes con consentimiento.</footer>')
+        camera.stream(process, [camera], [status, detail, cnn, scores],
+                      time_limit=120, stream_every=0.5, concurrency_limit=1, show_progress="hidden")
+        calibrate_btn.click(calibrate_now, None, calibration, queue=False, show_progress="hidden")
+        reset_btn.click(reset_now, None, [calibration, status], queue=False, show_progress="hidden")
+        timer = gr.Timer(1.0)
+        timer.tick(watchdog, None, [status, detail, cnn, scores], queue=False, show_progress="hidden")
+    if args.share:
+        demo.launch(share=True, auth=demo_auth(), **launch_options)
+    else:
+        demo.launch(share=False, **launch_options)
 
 
 if __name__ == "__main__":
