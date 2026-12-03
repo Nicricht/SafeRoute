@@ -1,0 +1,79 @@
+{
+  "source": "Transcripción de la salida de terminal AWS compartida por el usuario (métricas por clase redondeadas a cuatro decimales).",
+  "model_sha256": "5ac3fd36d055e31621dbdc251bbca584b7612f968e447c7fee1af9c1572bf837",
+  "test_images": 2423,
+  "test_drivers": 3,
+  "accuracy": 0.6516714816343376,
+  "precision_macro": 0.6807369789725322,
+  "recall_macro": 0.6478666553877861,
+  "f1_macro": 0.6257641847777331,
+  "seconds": 157.71,
+  "weighted_avg": {
+    "precision": 0.6868,
+    "recall": 0.6517,
+    "f1_score": 0.6303
+  },
+  "per_class_rounded": {
+    "c0": {
+      "precision": 0.7714,
+      "recall": 0.1098,
+      "f1_score": 0.1922,
+      "support": 246
+    },
+    "c1": {
+      "precision": 0.8323,
+      "recall": 0.5309,
+      "f1_score": 0.6482,
+      "support": 243
+    },
+    "c2": {
+      "precision": 0.9167,
+      "recall": 0.6522,
+      "f1_score": 0.7621,
+      "support": 253
+    },
+    "c3": {
+      "precision": 0.7966,
+      "recall": 0.924,
+      "f1_score": 0.8556,
+      "support": 250
+    },
+    "c4": {
+      "precision": 0.8571,
+      "recall": 0.9877,
+      "f1_score": 0.9178,
+      "support": 243
+    },
+    "c5": {
+      "precision": 0.8352,
+      "recall": 0.8992,
+      "f1_score": 0.866,
+      "support": 248
+    },
+    "c6": {
+      "precision": 0.4634,
+      "recall": 0.4524,
+      "f1_score": 0.4578,
+      "support": 252
+    },
+    "c7": {
+      "precision": 0.58,
+      "recall": 0.9667,
+      "f1_score": 0.725,
+      "support": 240
+    },
+    "c8": {
+      "precision": 0.3596,
+      "recall": 0.3493,
+      "f1_score": 0.3544,
+      "support": 209
+    },
+    "c9": {
+      "precision": 0.3951,
+      "recall": 0.6067,
+      "f1_score": 0.4785,
+      "support": 239
+    }
+  },
+  "note": "Matriz y métricas binarias generadas en reports/mvp_test_metrics.json; falta recuperar los valores completos de AWS."
+}
