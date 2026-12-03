@@ -26,3 +26,6 @@ Presentación SIC 03/12/2026 a las 18:00 (Chile). Primero modelo propio funciona
 
 ## Estilo obligatorio del informe y presentación
 Redactar en español natural, con voz de estudiante en primera persona plural para el trabajo del equipo. Explicar cada concepto técnico al introducirlo: qué significa, cómo se aplicó realmente en SafeRoute y por qué se eligió; incluir ejemplos concretos del proyecto, no una sucesión de tecnicismos. Mantener el rigor y la terminología de Samsung, cifras verificadas, limitaciones y evidencias. No atribuir a una persona aportes o experiencias no confirmados. No inventar resultados. Esta pauta aplica a toda actualización futura del informe, Word y PowerPoint.
+
+## Cierre técnico acordado
+Último fine-tuning con presupuesto interno de 36 minutos y límite externo de 39 minutos. Preservar modelo espacial SHA-256 cf8101936d31f39490076b5e72c189317c5b8aad46b26462e9948cc56cdec309. Seleccionar exclusivamente mediante validación completa y verificar recarga; no repetir experimentos después del test. Congelar funcionalidades a las 15:45 del 03/12/2026 Chile. MediaPipe Face prioritario; Pose únicamente si aporta valor comprobable; detección de objetos adicional postergada. Proteger demostración y respaldo, y reservar tiempo para Word, PowerPoint y ensayo.
