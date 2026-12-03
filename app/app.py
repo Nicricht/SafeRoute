@@ -7,7 +7,7 @@ No training or model changes. Do not use while driving.
 import argparse
 import json
 import os
-import secrets
+from demo_auth import demo_auth
 import sys
 import time
 from pathlib import Path
@@ -93,9 +93,7 @@ def main():
         flagging_mode="never",
     )
     if args.share:
-        password = secrets.token_urlsafe(16)
-        print("Usuario: demo | Clave temporal:", password, flush=True)
-        demo.launch(share=True, auth=("demo", password))
+        demo.launch(share=True, auth=demo_auth())
     else:
         demo.launch(share=False)
 
