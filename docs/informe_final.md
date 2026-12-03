@@ -76,7 +76,7 @@ Para desarrollar el proyecto seguimos CRISP-DM y Design Thinking, dos enfoques q
 | Comprensión de los datos | Conocer el contenido y la calidad del dataset. | Contamos imágenes, conductores, clases y revisamos sus archivos. |
 | Preparación de los datos | Corregir problemas y transformar datos para el modelo. | Eliminamos filas repetidas, comprobamos las particiones y preparamos las imágenes. |
 | Modelado | Elegir y entrenar un modelo. | Entrenamos nuestra primera versión con MobileNetV2 y transfer learning. |
-| Evaluación | Medir el desempeño con datos independientes. | Usamos validación para comparar configuraciones; la prueba final sigue pendiente. |
+| Evaluación | Medir el desempeño con datos independientes. | Usamos validación para comparar configuraciones; completamos la prueba independiente y registramos sus limitaciones. |
 | Despliegue | Hacer que el modelo pueda utilizarse. | Probamos la captura de video con Gradio en AWS; falta integrar el clasificador en directo. |
 
 **CNN y Transfer Learning.** Elegimos una red neuronal convolucional (CNN) porque permite extraer patrones visuales de una imagen, como bordes, formas y partes de objetos, mediante filtros que se aplican sobre ella. En lugar de entrenar toda la red desde cero, utilizamos MobileNetV2 con pesos preentrenados en ImageNet. Esto se conoce como aprendizaje por transferencia: aprovechamos características visuales aprendidas anteriormente y entrenamos un nuevo clasificador para nuestras diez clases.
@@ -227,7 +227,7 @@ El proceso terminó en 678,95 segundos (11 minutos y 19 segundos). En la segunda
 | Modelo espacial | 61,85 % | 60,47 % |
 | Fine-tuning parcial | 65,28 % | 63,65 % |
 
-Desde nuestra primera versión mejoramos aproximadamente 12,40 puntos porcentuales en accuracy y 11,68 puntos en F1 macro. Sin embargo, no alcanzamos la meta del 85 % en validación y la caída en la segunda época confirma que seguir entrenando no garantiza una mejora. Decidimos cerrar los experimentos para concentrarnos en evaluar el modelo independiente e integrarlo con la cámara. No sabemos todavía cómo se comportará con una perspectiva frontal. El resultado de test todavía no está disponible.
+Desde nuestra primera versión mejoramos aproximadamente 12,40 puntos porcentuales en accuracy y 11,68 puntos en F1 macro. Sin embargo, no alcanzamos la meta del 85 % en validación y la caída en la segunda época confirma que seguir entrenando no garantiza una mejora. Decidimos cerrar los experimentos para concentrarnos en evaluar el modelo independiente e integrarlo con la cámara. No sabemos todavía cómo se comportará con una perspectiva frontal. La evaluación de prueba se presenta a continuación.
 
 - Modelo seleccionado: saferoute_finetuned_mvp.keras, copiado a saferoute_mvp.keras.
 - SHA-256: 5ac3fd36d055e31621dbdc251bbca584b7612f968e447c7fee1af9c1572bf837.
@@ -238,26 +238,44 @@ La hora límite para nuevas funcionalidades sigue siendo 15:45 del 3 de diciembr
 
 **¿Cómo evaluaremos el modelo definitivo?** Accuracy indica la proporción total de predicciones correctas. Precision indica cuántas de las predicciones de una clase son realmente de esa clase. Recall indica cuántos ejemplos reales de una clase logramos identificar. F1 combina precision y recall mediante su media armónica. El promedio macro da el mismo peso a las diez clases. Además utilizaremos una matriz de confusión, que permite observar qué clases se confunden entre sí, con filas de etiquetas reales y columnas de predicciones.
 
-Durante la primera ejecución de evaluate.py el servidor AWS anunció su apagado a las 16:16:20 UTC (13:16:20 en Chile) del 03/12/2026. La última línea de avance visible fue 480/2.423 imágenes. La evaluación quedó interrumpida, sin métricas definitivas confirmadas. Debemos comprobar que la instancia y el volumen persistente conservan el modelo seleccionado y reiniciar la evaluación sin modificar los pesos. No conocemos todavía la causa del apagado.
+Durante la primera ejecución de evaluate.py el servidor AWS anunció su apagado a las 16:16:20 UTC (13:16:20 en Chile) del 03/12/2026. La última línea de avance visible fue 480/2.423 imágenes. Reiniciamos la instancia y comprobamos que los cuatro archivos .keras seguían almacenados. Pudimos repetir la evaluación desde el inicio sin entrenar de nuevo. No conocemos todavía la causa del apagado.
 
-Reservamos las 2.423 imágenes de prueba para evaluar el modelo seleccionado. No las usamos para escoger sus parámetros. Los resultados siguientes quedan pendientes hasta ejecutar evaluate.py.
+**Resultados de la evaluación independiente.** Utilizamos las 2.423 imágenes reservadas de tres conductores que no aparecieron en entrenamiento ni validación. El programa verificó el hash del archivo seleccionado, las particiones y las etiquetas. Terminó con EVALUATION PASSED en 157,71 segundos. Los resultados son:
 
-| Métrica del modelo definitivo (test) | Resultado |
-|---|---|
-| Accuracy | Pendiente |
-| Precision macro | Pendiente |
-| Recall macro | Pendiente |
-| F1 macro | Pendiente |
-| Matriz de confusión y métricas por clase | Pendiente |
-| Tiempo de entrenamiento e inferencia | Línea base: 380,52 s; segundo experimento: 1.917,31 s; fine-tuning: 678,95 s; inferencia final pendiente |
-| Identificador del artefacto evaluado | Modelo fine-tuned seleccionado y recargado; test pendiente |
+| Métrica (test independiente) | Resultado |
+|---|---:|
+| Accuracy | 65,17 % |
+| Precision macro | 68,07 % |
+| Recall macro | 64,79 % |
+| F1 macro | 62,58 % |
+| F1 ponderado | 63,03 % |
+| Imágenes / conductores | 2.423 / 3 |
+| Tiempo de evaluación | 157,71 s |
+| SHA-256 | 5ac3fd36d055e31621dbdc251bbca584b7612f968e447c7fee1af9c1572bf837 |
+
+| Clase | Precision | Recall | F1 | Cantidad |
+|---|---:|---:|---:|---:|
+| c0 | 77,14 % | 10,98 % | 19,22 % | 246 |
+| c1 | 83,23 % | 53,09 % | 64,82 % | 243 |
+| c2 | 91,67 % | 65,22 % | 76,21 % | 253 |
+| c3 | 79,66 % | 92,40 % | 85,56 % | 250 |
+| c4 | 85,71 % | 98,77 % | 91,78 % | 243 |
+| c5 | 83,52 % | 89,92 % | 86,60 % | 248 |
+| c6 | 46,34 % | 45,24 % | 45,78 % | 252 |
+| c7 | 58,00 % | 96,67 % | 72,50 % | 240 |
+| c8 | 35,96 % | 34,93 % | 35,44 % | 209 |
+| c9 | 39,51 % | 60,67 % | 47,85 % | 239 |
+
+La exactitud del test (65,17 %) es cercana a la de validación (65,28 %), pero no llegamos a la meta del 85 %. El desempeño tampoco es uniforme: por ejemplo, reconocimos correctamente 240 de las 243 imágenes de llamadas con mano izquierda, pero solo 27 de las 246 imágenes de conducción normal. Esto último es especialmente importante para SafeRoute, porque el modelo podría confundir una postura normal con una distracción y producir falsas alarmas. No podemos afirmar que reconoce de forma fiable la conducción normal ni que reduce accidentes. Las métricas de prueba solo representan estas imágenes y tres personas, no todas las condiciones de conducción.
+
+Los datos por clase se transcribieron de la salida de terminal, redondeados a cuatro decimales. Guardamos las métricas agregadas en [evaluacion_test.json](evidencias/evaluacion_test.json). El script también generó reports/mvp_test_metrics.json, con la matriz de confusión y la evaluación binaria, y reports/mvp_confusion_matrix.png. Falta recuperar esos valores completos para incorporarlos al repositorio. No modificaremos los pesos ni seleccionaremos parámetros de entrenamiento usando el conjunto de prueba.
 
 ### 3.4. Interfaz de usuario
 Para el prototipo elegimos Gradio porque permite crear una interfaz web directamente con Python. Primero hicimos una prueba sin el modelo de clasificación para comprobar que los fotogramas llegaban correctamente al servidor. La respuesta de AWS mostraba un valor de tiempo que cambiaba cuando recibía una nueva imagen. Así pudimos verificar que la cámara transmitía de manera continua y que el botón Stop detenía el envío.
 
 Después instalamos OBS Studio y probamos su cámara virtual con un video de YouTube. Al principio Chrome solo mostraba la cámara física. Registramos los componentes de la cámara virtual y reiniciamos Windows; después el navegador reconoció OBS y pudimos comprobar el envío continuo de imágenes.
 
-Esta prueba demuestra que podemos recibir video desde ambas fuentes, pero todavía no demuestra que el modelo clasifique las distracciones en directo. El siguiente paso es conectar el modelo guardado con la interfaz para mostrar su predicción, la puntuación de confianza y las alertas experimentales. También necesitamos comprobar si la imagen invertida es solamente una vista previa o si afecta los datos enviados al modelo.
+Esta prueba demuestra que podemos recibir video desde ambas fuentes, pero todavía no demuestra que el modelo clasifique las distracciones en directo. Implementamos una nueva versión de app/app.py que carga el modelo completo, verifica su SHA-256 contra la evaluación y utiliza el mismo preprocesamiento de entrenamiento. Mostrará las tres clases con mayor puntuación, el tiempo de procesamiento y una predicción tentativa. No convertimos las puntuaciones en alertas confirmadas ni en una afirmación de conducción segura. La ejecución en directo de esta versión todavía está pendiente. Después queremos estudiar señales complementarias y persistencia temporal, sin presentar estas técnicas como mejoras demostradas del modelo. También necesitamos comprobar si la imagen invertida es solamente una vista previa o si afecta los datos enviados al modelo.
 
 ### 3.5. Pruebas y mejoras
 | Prueba | Resultado comprobado |
@@ -265,7 +283,7 @@ Esta prueba demuestra que podemos recibir video desde ambas fuentes, pero todav�
 | Importación de bibliotecas principales | Confirmada en AWS |
 | Webcam y parada | Confirmadas |
 | OBS y respuesta continua AWS | Confirmadas |
-| Inferencia del clasificador propio | Recarga y predicción de una imagen de validación verificadas; streaming pendiente |
+| Inferencia del clasificador propio | Recarga, evaluación completa en 2.423 imágenes y hash verificados; streaming pendiente |
 | Detección facial, orientación y ojos | Pendiente |
 | Orientación real de fotogramas y región del conductor | Pendiente |
 | Evaluación de perspectivas frontal/lateral | Pendiente |
@@ -303,7 +321,7 @@ Reservado para el instructor. Idea __/10; Aplicación __/30; Resultado __/30; Ge
 - [PR borrador #1](https://github.com/Nicricht/SafeRoute/pull/1).
 - [Tablero Trello](https://trello.com/b/YIgCoG9o/saferoute-capstone-sic-2026).
 
-**Próxima actualización:** incorporar la evaluación independiente del modelo seleccionado y las pruebas de integración. Mantener las evidencias libres de credenciales e imágenes privadas.
+**Próxima actualización:** incorporar la matriz de confusión y las métricas binarias completas, además de las pruebas de integración. Mantener las evidencias libres de credenciales e imágenes privadas.
 
 ### Registro de EDA: conteo por clase tras limpieza
 
@@ -349,4 +367,4 @@ Recuperamos la época 2 porque tenía la menor pérdida de validación. En las �
 | 6 | 96.18 % | 61.12 % | 1.5550 |
 | 7 | 96.86 % | 60.24 % | 1.6064 |
 
-La primera época fue restaurada por su menor pérdida de validación. El rendimiento de prueba sigue pendiente.
+La primera época fue restaurada por su menor pérdida de validación. No evaluamos este modelo en test porque no fue el seleccionado final.
