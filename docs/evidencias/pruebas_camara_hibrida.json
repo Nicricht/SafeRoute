@@ -1,0 +1,48 @@
+{
+  "date": "2026-12-03",
+  "source": "Cuatro capturas compartidas por usuario 13:56–13:57 Chile; no se publican imágenes faciales ni notificaciones personales.",
+  "model_sha256": "5ac3fd36d055e31621dbdc251bbca584b7612f968e447c7fee1af9c1572bf837",
+  "tested_code_commit": "76bd106338d798c95fd04f7377370798dc41c052",
+  "calibration": "Referencia registrada",
+  "observations": [
+    {
+      "scenario": "frontal",
+      "angle_deg": 8.5,
+      "blink_left": 0.23,
+      "blink_right": 0.21,
+      "server_ms": 376,
+      "status": "Sin señal facial persistente"
+    },
+    {
+      "scenario": "giro de cabeza inicial",
+      "angle_deg": 28.1,
+      "blink_left": 0.65,
+      "blink_right": 0.52,
+      "persistence_seconds": 0,
+      "samples": 1,
+      "server_ms": 319,
+      "status": "Observando señal"
+    },
+    {
+      "scenario": "giro de cabeza persistente",
+      "angle_deg": 36.4,
+      "blink_left": 0.31,
+      "blink_right": 0.6,
+      "persistence_seconds": 2.5,
+      "samples": 6,
+      "server_ms": 400,
+      "status": "AVISO EXPERIMENTAL"
+    },
+    {
+      "scenario": "ojos visiblemente cerrados",
+      "angle_deg": 7.9,
+      "blink_left": 0.64,
+      "blink_right": 0.42,
+      "server_ms": 359,
+      "status": "Sin señal facial persistente",
+      "note": "No supera umbral anterior 0.75 bilateral. Duración del cierre no verificable a partir de una captura."
+    }
+  ],
+  "mean_server_ms": 363.5,
+  "limitations": "Cuatro observaciones de una persona, no evaluación estadística, no latencia extremo a extremo, no validación vial, no prueba de causalidad ni de mejora de CNN."
+}
