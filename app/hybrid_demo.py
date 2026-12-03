@@ -43,6 +43,19 @@ def load_face():
     return mp, detector
 
 
+def eye_ratio(landmarks, indices, width, height):
+    # Soukupova & Cech EAR geometry in image pixels, not normalized axes.
+    points = np.array([[landmarks[i].x * width, landmarks[i].y * height]
+                       for i in indices], dtype=float)
+    if not np.isfinite(points).all():
+        return None
+    horizontal = np.linalg.norm(points[0] - points[3])
+    if horizontal < 5:
+        return None
+    return float((np.linalg.norm(points[1]-points[5])
+                  + np.linalg.norm(points[2]-points[4])) / (2*horizontal))
+
+
 def observe(mp, detector, image):
     rgb = np.ascontiguousarray(image, dtype=np.uint8)
     result = detector.detect(mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb))
@@ -63,12 +76,17 @@ def observe(mp, detector, image):
     left, right = values.get("eyeBlinkLeft"), values.get("eyeBlinkRight")
     if left is None or right is None or not np.isfinite([left, right]).all():
         return {"faces": count, "valid": False}
+    landmarks = result.face_landmarks[0]
+    h,w = rgb.shape[:2]
+    ear_left = eye_ratio(landmarks, (362,385,387,263,373,380), w,h)
+    ear_right = eye_ratio(landmarks, (33,160,158,133,153,144), w,h)
     return {"faces": count, "valid": True, "rotation": rotation.tolist(),
-            "blink_left": left, "blink_right": right}
+            "blink_left": left, "blink_right": right,
+            "ear_left": ear_left, "ear_right": ear_right}
 
 
 def new_state():
-    return {"reference": None, "latest": None, "time": None, "signal": None,
+    return {"reference": None, "eye_reference": None, "latest": None, "time": None, "signal": None,
             "since": None, "frames": 0}
 
 
@@ -79,8 +97,12 @@ def calibrate(state):
         return state, "Inicia la cámara y mantén el rostro visible antes de calibrar."
     if last.get("faces") != 1 or not last.get("valid"):
         return state, "Se requiere un solo rostro visible y medición válida."
-    state.update(reference=last["rotation"], signal=None, since=None, frames=0)
-    return state, "Referencia registrada. Mantenla para esta cámara y persona."
+    eyes = [last.get("ear_left"), last.get("ear_right")]
+    if any(v is None or not 0.15 <= v <= 0.65 for v in eyes) or max(last["blink_left"],last["blink_right"]) >= 0.65:
+        return state, "Calibración no realizada: mira de frente con ambos ojos abiertos y vuelve a intentar."
+    state.update(reference=last["rotation"], eye_reference=eyes,
+                 signal=None, since=None, frames=0)
+    return state, "Referencia facial y ocular registrada. Mantenla para esta cámara y persona."
 
 
 def assess(obs, state, now):
@@ -104,8 +126,20 @@ def assess(obs, state, now):
     if reference is None:
         state.update(signal=None, since=None, frames=0)
         return "INDETERMINADO · Calibra la postura inicial", detail, state
-    signal = "Cierre ocular bilateral estimado" if min(left,right) >= 0.75 else (
-        "Cambio de orientación de cabeza" if angle >= 25 else None)
+    eyes = [obs.get("ear_left"), obs.get("ear_right")]
+    base = state.get("eye_reference")
+    ratios = None
+    if base is not None and all(v is not None and np.isfinite(v) for v in eyes):
+        ratios = [v/b for v,b in zip(eyes,base)]
+        detail += f"\nApertura ocular relativa: izq {ratios[0]:.0%}, der {ratios[1]:.0%} de referencia"
+    # EAR thresholds are experimental; do not confuse turned head with eye closure.
+    # Outside the frontal range, retain head monitoring and do not infer closure.
+    eye_closed = angle < 20 and ratios is not None and max(ratios) <= 0.60
+    signal = ("Cierre ocular bilateral estimado" if eye_closed else
+              "Cambio de orientación de cabeza" if angle >= 25 else None)
+    if signal is None and ratios is None:
+        state.update(signal=None, since=None, frames=0)
+        return "INDETERMINADO · Medición ocular no disponible", detail, state
     if signal is None:
         state.update(signal=None, since=None, frames=0)
         return "Sin señal facial persistente (no confirma atención)", detail, state
@@ -126,18 +160,26 @@ def self_test(mp, detector, model):
     assert obs["faces"] == 0, "Blank frame should not contain a face"
     assert assess(obs, new_state(), 0)[0].startswith("INDETERMINADO")
     identity = np.eye(3).tolist()
-    neutral = {"faces":1,"valid":True,"rotation":identity,"blink_left":0.1,"blink_right":0.1}
+    neutral = {"faces":1,"valid":True,"rotation":identity,"blink_left":0.1,"blink_right":0.1,"ear_left":0.30,"ear_right":0.30}
     state = new_state()
     state["reference"] = identity
+    state["eye_reference"] = [0.30,0.30]
     for t in (1,1.5,2):
         label, _, state = assess(neutral,state,t)
         assert label.startswith("Sin señal")
-    closed = {**neutral,"blink_left":0.9,"blink_right":0.9}
+    closed = {**neutral,"blink_left":0.64,"blink_right":0.42,"ear_left":0.12,"ear_right":0.14}
     for t in (2.5,3,3.5,4):
         label, _, state = assess(closed,state,t)
     assert label.startswith("AVISO")
     assert assess(closed,state,9)[0].startswith("Observando")
     assert assess({"faces":2},state,10)[0].startswith("INDETERMINADO")
+    assert assess({**neutral,"ear_left":None},state,10)[0].startswith("INDETERMINADO")
+    theta = np.radians(35)
+    turned = {**neutral,"rotation":[[np.cos(theta),0,np.sin(theta)],[0,1,0],[-np.sin(theta),0,np.cos(theta)]]}
+    for t in (11,11.5,12,12.5):
+        label, _, state = assess(turned,state,t)
+    assert label == "AVISO EXPERIMENTAL · Cambio de orientación de cabeza"
+    assert assess(neutral,state,13)[0].startswith("Sin señal")
     probe, _ = next(batches(read_split("val").iloc[:1], 1))
     image = probe[0].astype(np.uint8)
     print("CNN:", classify(model,image)[0],flush=True)
@@ -220,7 +262,7 @@ def main():
         with gr.Row():
             with gr.Column(scale=2):
                 camera = gr.Image(sources=["webcam"],streaming=True,type="numpy",label="Cámara física u OBS")
-                gr.Markdown("Con la cámara activa, mantén un solo rostro en postura neutral y pulsa calibrar. "
+                gr.Markdown("Con la cámara activa, mira de frente con ambos ojos abiertos y pulsa calibrar. "
                             "Reinicia la referencia al cambiar cámara o persona.")
                 with gr.Row():
                     calibrate_btn = gr.Button("Calibrar postura neutral",variant="primary")
