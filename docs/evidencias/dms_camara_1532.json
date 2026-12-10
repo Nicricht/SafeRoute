@@ -1,0 +1,44 @@
+{
+  "source": "Capturas del usuario 03/12/2026 15:32 Chile",
+  "observations": [
+    {
+      "scenario": "giro lateral",
+      "frame": 136,
+      "head_angle_deg": 34.3,
+      "persistence_display_seconds": 1,
+      "samples": 3,
+      "relative_eye_opening": [
+        0.88,
+        1.16
+      ],
+      "server_ms": 327,
+      "status": "Observando señal: cambio de orientación de cabeza"
+    },
+    {
+      "scenario": "perfil pronunciado",
+      "server_ms": 280,
+      "status": "INDETERMINADO: Rostro no visible",
+      "note": "Vista previa muestra rostro de perfil; no se demuestra sincronía con fotograma procesado."
+    },
+    {
+      "scenario": "cierre ocular con contraluz",
+      "frame": 66,
+      "head_angle_deg": 4.6,
+      "relative_eye_opening": [
+        0.45,
+        0.65
+      ],
+      "ear": [
+        0.102,
+        0.153
+      ],
+      "ear_reference": [
+        0.228,
+        0.233
+      ],
+      "server_ms": 300,
+      "status": "INDETERMINADO: Mirada no estimable"
+    }
+  ],
+  "limitations": "Tres capturas con métricas legibles y una recortada; no secuencia completa. Cierre bilateral no cumple umbral experimental de ambos ojos <=60%; no ajustar a partir de una persona. No confirma alerta de iris con cabeza fija ni cierre sostenido. Contraluz visible, causalidad no aislada. No publicar fotografías o URLs de sesión."
+}

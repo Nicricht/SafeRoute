@@ -1,0 +1,66 @@
+{
+  "source": "Salida AWS compartida por usuario; métricas impresas a cuatro decimales",
+  "seed": 42,
+  "classes": [
+    "phone_interaction",
+    "phone_call",
+    "drinking",
+    "other_observed"
+  ],
+  "v1_sha256": "5ac3fd36d055e31621dbdc251bbca584b7612f968e447c7fee1af9c1572bf837",
+  "train_counts": {
+    "state_farm": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "driveact": [
+      56,
+      25,
+      41,
+      100
+    ]
+  },
+  "validation_counts": {
+    "state_farm": [
+      40,
+      40,
+      40,
+      40
+    ],
+    "driveact": [
+      15,
+      4,
+      10,
+      40
+    ]
+  },
+  "A": {
+    "state_farm_val": {
+      "accuracy": 0.6312,
+      "f1_macro": 0.6356,
+      "n": 160
+    },
+    "driveact_val": {
+      "accuracy": 0.5652,
+      "f1_macro": 0.2226,
+      "n": 69
+    }
+  },
+  "B": {
+    "state_farm_val": {
+      "accuracy": 0.6625,
+      "f1_macro": 0.6557,
+      "n": 160
+    },
+    "driveact_val": {
+      "accuracy": 0.6522,
+      "f1_macro": 0.4254,
+      "n": 69
+    }
+  },
+  "seconds": 166.78,
+  "test_used": false,
+  "limitations": "Validation only, four auxiliary groups, provisional temporal/semantic alignment, unbalanced Drive&Act validation, no saved classifier or deployment. Not comparable directly to V1 ten-class test."
+}
