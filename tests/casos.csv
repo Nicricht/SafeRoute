@@ -1,0 +1,11 @@
+id,escenario,esperado
+1,Mirar al frente,Normal
+2,Camara diagonal derecha,Normal
+3,Camara diagonal izquierda,Normal
+4,Mirar espejo izquierdo brevemente,Normal
+5,Mirar espejo derecho brevemente,Normal
+6,Mirar retrovisor brevemente,Normal
+7,Distraccion visual persistente,Alerta
+8,Volver a mirar al frente,Normal
+9,Camara tapada,Indeterminado
+10,Rostro no visible,Indeterminado

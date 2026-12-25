@@ -17,3 +17,11 @@ __pycache__/
 # Archivos del sistema operativo
 .DS_Store
 Thumbs.db
+
+# Exclusiones del entorno AWS
+.venv/
+data/
+.pytest_cache/
+.gradio/
+*.log
+.env.*
