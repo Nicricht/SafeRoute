@@ -1,0 +1,37 @@
+{
+  "modelo": "SVM",
+  "accuracy": 0.6956521739130435,
+  "balanced_accuracy": 0.6771456852422396,
+  "f1_macro": 0.658045045905999,
+  "muestras_train": 3950,
+  "muestras_test": 1242,
+  "conductores_train": [
+    "10",
+    "13",
+    "14",
+    "23",
+    "28",
+    "29",
+    "33",
+    "36",
+    "5",
+    "9"
+  ],
+  "conductores_test": [
+    "1",
+    "37",
+    "6",
+    "7"
+  ],
+  "clases": [
+    "center_mirror",
+    "front",
+    "front_right",
+    "infotainment",
+    "left",
+    "left_mirror",
+    "right",
+    "right_mirror",
+    "steering_wheel"
+  ]
+}

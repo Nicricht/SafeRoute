@@ -1,0 +1,17 @@
+archivo,estado,offset,muestras,validos
+gA_1_s6_2019-03-08T09;15;15+01;00_rgb_ann_gaze.json,procesado,0,890,302
+gA_5_s6_2019-03-08T10;40;35+01;00_rgb_ann_gaze.json,procesado,0,993,386
+gB_10_s6_2019-03-11T15;11;03+01;00_rgb_ann_gaze.json,procesado,0,947,355
+gB_6_s6_2019-03-11T13;41;36+01;00_rgb_ann_gaze.json,procesado,0,975,353
+gB_7_s6_2019-03-11T14;08;04+01;00_rgb_ann_gaze.json,procesado,0,982,332
+gB_9_s6_2019-03-07T16;16;22+01;00_rgb_ann_gaze.json,procesado,0,980,297
+gC_13_s6_2019-03-04T10;06;53+01;00_rgb_ann_gaze.json,procesado,0,931,282
+gC_14_s6_2019-03-04T11;43;03+01;00_rgb_ann_gaze.json,procesado,0,1120,518
+gE_28_s6_2019-03-15T10;06;08+01;00_rgb_ann_gaze.json,procesado,0,1008,314
+gE_29_s6_2019-03-15T13;37;42+01;00_rgb_ann_gaze.json,procesado,0,989,290
+gF_23_s6_2019-03-04T16;04;39+01;00_rgb_ann_gaze.json,procesado,0,1019,343
+gF_23_s6_2019-03-05T10;05;07+01;00_rgb_ann_gaze.json,procesado,0,1005,348
+gZ_33_s6_2019-04-04T09;36;00+02;00_rgb_ann_gaze.json,procesado,0,986,300
+gZ_33_s6_2019-04-04T15;08;13+02;00_rgb_ann_gaze.json,procesado,0,1035,326
+gZ_36_s6_2019-04-09T10;35;56+02;00_rgb_ann_gaze.json,procesado,0,887,311
+gZ_37_s6_2019-04-08T15;52;59+02;00_rgb_ann_gaze.json,procesado,0,896,295
